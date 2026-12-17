@@ -39,13 +39,13 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
       
       <style dangerouslySetInnerHTML={{__html: `
         .lp-navbar { padding: 18px 40px; display: flex; align-items: center; justify-content: space-between; position: absolute; top: 0; left: 0; right: 0; z-index: 50; border-bottom: 1px solid rgba(0,0,0,0.05); }
-        .lp-nav-links { display: flex; gap: 32px; font-weight: 500; font-size: 0.95rem; color: #4b5563; align-items: center; }
+        .lp-nav-links { display: flex; gap: 32px; white-space: nowrap; font-weight: 500; font-size: 0.95rem; color: #4b5563; align-items: center; }
         
         .lp-nav-mobile-3d { display: none; }
         .lp-nav-toggle { display: none; }
         .lp-mobile-drawer { display: none; }
 
-        @media (max-width: 960px) { 
+        @media (max-width: 1120px) { 
           .lp-navbar { padding: 14px 18px; } 
           .lp-nav-links { display: none; } 
           .lp-nav-mobile-3d { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; background: linear-gradient(135deg, #ea580c, #c2410c); color: #fff; border: none; border-radius: 20px; font-weight: 700; font-size: 0.8rem; cursor: pointer; box-shadow: 0 4px 12px rgba(234,88,12,0.3); }
@@ -185,7 +185,9 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           <span onClick={() => scrollTo('museum')} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
             3D Museum <span style={{ fontSize: '0.65rem', background: '#ea580c', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px' }}>HOT</span>
           </span>
-          <span onClick={() => scrollTo('surprise-walk')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Surprise Walk</span>
+          <span onClick={() => scrollTo('surprise-walk')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
+            Surprise Walk <span style={{ fontSize: '0.65rem', background: '#be185d', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px', marginLeft: '2px' }}>NEW</span>
+          </span>
           <span onClick={() => scrollTo('templates')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Templates</span>
           <span onClick={() => scrollTo('features')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Features</span>
         </div>
@@ -258,9 +260,12 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
             </div>
             <div 
               onClick={() => { scrollTo('surprise-walk'); setMobileMenuOpen(false); }}
-              style={{ padding: '12px 14px', borderRadius: '12px', fontWeight: '600', color: '#4b5563', cursor: 'pointer' }}
+              style={{ padding: '12px 14px', borderRadius: '12px', fontWeight: '700', color: '#be185d', cursor: 'pointer', background: 'rgba(190, 24, 93, 0.07)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
             >
-              Surprise Walk
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Gift size={16} /> Surprise Walk
+              </span>
+              <span style={{ fontSize: '0.7rem', background: '#be185d', color: '#fff', padding: '2px 8px', borderRadius: '10px' }}>NEW</span>
             </div>
             <div 
               onClick={() => { scrollTo('about'); setMobileMenuOpen(false); }}
@@ -288,6 +293,12 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
               style={{ padding: '12px', background: '#ea580c', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(234,88,12,0.3)' }}
             >
               <Sparkles size={16} /> Launch 3D Museum
+            </button>
+            <button 
+              onClick={() => { setMobileMenuOpen(false); onOpenGarden(true); }}
+              style={{ padding: '12px', background: '#be185d', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+            >
+              <Gift size={16} /> Make a Surprise Walk
             </button>
             <button 
               onClick={() => { setMobileMenuOpen(false); onGetStarted(); }}
@@ -347,6 +358,15 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
             >
               <Sparkles size={18} color="#ea580c" />
               Explore 3D Museum
+            </button>
+            <button 
+              onClick={() => onOpenGarden(true)}
+              onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.borderColor = '#be185d'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(190, 24, 93, 0.18)'; }}
+              onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = '#d1d5db'; e.currentTarget.style.boxShadow = 'none'; }}
+              style={{ padding: '8px 24px', background: '#ffffff', color: '#111827', border: '1px solid #d1d5db', borderRadius: '30px', fontSize: '1.05rem', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', transition: 'all 0.3s ease', minHeight: '52px' }}
+            >
+              <Gift size={18} color="#be185d" />
+              Make a Surprise Walk
             </button>
           </div>
           <div style={{ marginTop: '16px' }}>
@@ -795,7 +815,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
                     Interactive Wishes Easel
                   </h4>
                   <p style={{ fontSize: '0.92rem', color: '#9ca3af', lineHeight: '1.55', margin: 0 }}>
-                    Guests can walk up to an artist's easel to post heartfelt messages and greetings that pin onto the celebration board in real time.
+                    Guests can walk up to an artist's easel to post heartfelt messages and greetings that pin onto the celebration board.
                   </p>
                 </div>
                 <div style={{ marginTop: '20px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.06)', fontSize: '0.75rem', fontWeight: '700', color: '#fb923c', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
