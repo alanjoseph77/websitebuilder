@@ -13,9 +13,12 @@ import { LayoutGrid, Sliders, ArrowLeft, Undo, Redo, FileText, Layers, X } from 
 import { v4 as uuidv4 } from 'uuid'
 import { ELEMENT_CATEGORIES } from './data/elementTypes'
 import { generateCSSForElements, generateThemeCSS } from './utils/styleUtils'
+import { surpriseFromAddress, clearAddress } from './garden/surprise'
 
 // 3D museum: its code only downloads when someone opens it
 const Museum = lazy(() => import('./museum/Museum'))
+// Night garden surprise walk: also downloads only when opened
+const Garden = lazy(() => import('./garden/Garden'))
 
 const appStyles = {
   display: 'flex',
@@ -399,6 +402,14 @@ export default function App() {
   const [forceLanding, setForceLanding] = useState(true)
   const [dbProjects, setDbProjects] = useState(null)
   const [showMuseum, setShowMuseum] = useState(false)
+  // null, or the garden's props; a surprise link (#walk=...) opens it straight away
+  const [garden, setGarden] = useState(surpriseFromAddress)
+
+  useEffect(() => {
+    const onHash = () => { const s = surpriseFromAddress(); if (s) setGarden(s) }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   useEffect(() => {
     if (!showEditor) {
@@ -407,6 +418,19 @@ export default function App() {
       })
     }
   }, [showEditor])
+
+  if (garden) {
+    return (
+      <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#070b1f', color: '#f1ecf7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'system-ui, sans-serif' }}>Lighting the lanterns…</div>}>
+        <Garden
+          key={garden.gift || garden.broken ? window.location.hash : 'own'}
+          {...garden}
+          onExit={() => { clearAddress(); setGarden(null) }}
+          onMake={() => { clearAddress(); setGarden({ edit: true }) }}
+        />
+      </Suspense>
+    )
+  }
 
   if (showMuseum) {
     return (
@@ -444,6 +468,7 @@ export default function App() {
       }} 
       onGoDashboard={() => setForceLanding(false)}
       onOpenMuseum={() => setShowMuseum(true)}
+      onOpenGarden={(edit) => setGarden({ edit })}
       hasProjects={hasProjects}
     />
   }

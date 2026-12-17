@@ -5,8 +5,9 @@ import {
   Sparkles, Palette, Move, Camera, Music, MessageSquare, Gift, Sliders,
   Smile, Share2, Box, Maximize2, Compass, Heart, Menu
 } from 'lucide-react';
+import SurpriseWalkSection from './SurpriseWalkSection';
 
-export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum, hasProjects }) {
+export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum, onOpenGarden, hasProjects }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const scrollTo = (id) => {
@@ -184,6 +185,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           <span onClick={() => scrollTo('museum')} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
             3D Museum <span style={{ fontSize: '0.65rem', background: '#ea580c', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px' }}>HOT</span>
           </span>
+          <span onClick={() => scrollTo('surprise-walk')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Surprise Walk</span>
           <span onClick={() => scrollTo('templates')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Templates</span>
           <span onClick={() => scrollTo('features')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Features</span>
         </div>
@@ -253,6 +255,12 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
                 <Sparkles size={16} /> 3D Celebration Museum
               </span>
               <span style={{ fontSize: '0.7rem', background: '#ea580c', color: '#fff', padding: '2px 8px', borderRadius: '10px' }}>HOT 3D</span>
+            </div>
+            <div 
+              onClick={() => { scrollTo('surprise-walk'); setMobileMenuOpen(false); }}
+              style={{ padding: '12px 14px', borderRadius: '12px', fontWeight: '600', color: '#4b5563', cursor: 'pointer' }}
+            >
+              Surprise Walk
             </div>
             <div 
               onClick={() => { scrollTo('about'); setMobileMenuOpen(false); }}
@@ -898,6 +906,9 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
 
         </div>
       </div>
+
+      {/* Night garden: a surprise walk for a favourite person */}
+      <SurpriseWalkSection onOpen={onOpenGarden} />
 
       {/* Projects Section (Dark) */}
       <div id="templates" className="lp-padding" style={{ background: '#111827', position: 'relative', overflow: 'hidden' }}>
