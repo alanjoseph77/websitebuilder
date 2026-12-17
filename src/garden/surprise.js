@@ -4,10 +4,12 @@
  * so a walk with photos is shared through src/cloud/share.js instead.
  */
 import { ARTS } from './art'
+import { pack, unpack, unpackOld } from './link'
 
 const STORE = 'surprise-walk-v1'
 const PHOTO_STORE = 'surprise-walk-photos-v1'
-const HASH = '#walk='
+const HASH = '#w='
+const OLD_HASH = '#walk=' // the long links made before; they still open
 
 export const MAX_NOTES = 6
 export const MAX = { gifts: 3, frames: 8, wishes: 5 }
@@ -169,11 +171,9 @@ export function savePhotos(p) {
 /** Build a link that carries the words by itself, with no photos. */
 export function surpriseLink(s) {
   const w = forWalking(s)
-  const bytes = new TextEncoder().encode(JSON.stringify([3, w.to, w.from, w.notes, w.letter, w.house, w.show]))
-  let bin = ''
-  bytes.forEach((b) => { bin += String.fromCharCode(b) })
-  const code = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-  return `${window.location.origin}${window.location.pathname}${HASH}${code}`
+  // a banner left blank is filled in from the name again on the other side
+  const house = { ...w.house, banner: s.house.banner.trim() }
+  return `${window.location.origin}${window.location.pathname}${HASH}${pack([4, w.to, w.from, w.notes, w.letter, house, w.show])}`
 }
 
 // a link that was cut short opens an empty garden, never the starter notes as if someone had written them
@@ -182,15 +182,17 @@ const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '', 
 /** Read a surprise out of the address bar. Returns null when there is none. */
 export function surpriseFromAddress() {
   const hash = window.location.hash
-  if (!hash.startsWith(HASH)) return null
   try {
-    const bin = atob(hash.slice(HASH.length).replace(/-/g, '+').replace(/_/g, '/'))
-    const [version, to, from, notes, letter, house, show] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))))
-    if (![1, 2, 3].includes(version) || !Array.isArray(notes)) return BROKEN
-    return { gift: fromShare({ to, from, notes, letter, house, show }) }
+    if (hash.startsWith(HASH)) return read(unpack(hash.slice(HASH.length)), [4])
+    if (hash.startsWith(OLD_HASH)) return read(unpackOld(hash.slice(OLD_HASH.length)), [1, 2, 3])
+    return null
   } catch {
     return BROKEN
   }
+}
+function read([version, to, from, notes, letter, house, show], versions) {
+  if (!versions.includes(version) || !Array.isArray(notes)) return BROKEN
+  return { gift: fromShare({ to, from, notes, letter, house, show }) }
 }
 
 export function clearAddress() {

@@ -46,7 +46,8 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
   const makeLink = async () => {
     if (!draft.to.trim()) { setStatus('Add their name first.'); nameField.current.focus(); return '' }
     if (link) return link
-    if (!sharingReady()) { const url = surpriseLink(draft); setLink(url); return url }
+    // words alone fit in a short link; only photos need online storage
+    if (!hasPhotos || !sharingReady()) { const url = surpriseLink(draft); setLink(url); return url }
     setBusy(true)
     try {
       const entry = await shareOnline({
