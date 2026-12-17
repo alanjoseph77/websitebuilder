@@ -681,14 +681,25 @@ function useUndoReducer(reducer, initialSt) {
   return [history.present, dispatch, history.past.length > 0, history.future.length > 0, resetHistory]
 }
 
-export function BuilderProvider({ children, projectId }) {
+export function BuilderProvider({ children, projectId, initialProject, initialPreviewMode = false }) {
   const [state, dispatch, canUndo, canRedo, resetHistory] = useUndoReducer(builderReducer, initialState)
-  const [previewMode, setPreviewMode] = useState(false)
+  const [previewMode, setPreviewMode] = useState(initialPreviewMode)
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 768) ? 'mobile' : 'desktop')
   const [isLoading, setIsLoading] = useState(true)
 
-  // Load state from DB
+  // Load state from DB or initialProject
   React.useEffect(() => {
+    if (initialProject) {
+      resetHistory({
+        ...initialState,
+        ...initialProject,
+        selectedElementId: null,
+        selectedChildInfo: null
+      })
+      setIsLoading(false)
+      return
+    }
+
     if (!projectId) {
       setIsLoading(false)
       return
@@ -709,7 +720,7 @@ export function BuilderProvider({ children, projectId }) {
         setIsLoading(false)
       })
     })
-  }, [projectId, resetHistory])
+  }, [projectId, initialProject, resetHistory])
 
   // Save state to IndexedDB with debounce
   React.useEffect(() => {

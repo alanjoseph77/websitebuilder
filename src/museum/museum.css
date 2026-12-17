@@ -1,6 +1,6 @@
 /* Celebration Museum styles — all scoped under .museum-root so nothing leaks into the builder. */
-.museum-root{position:fixed;inset:0;z-index:1000;overflow:hidden;background:#1e1b19;color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.4;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-.museum-root *,.museum-root *::before,.museum-root *::after{box-sizing:content-box}
+.museum-root{position:fixed;inset:0;z-index:1000;overflow:hidden;background:#1e1b19;color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.4;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.museum-root *,.museum-root *::before,.museum-root *::after{box-sizing:border-box}
 .museum-root p,.museum-root h1,.museum-root h2{margin:0}
 .museum-root img{max-width:100%}
 .museum-root{--paper:#f7f2e8;
@@ -9,13 +9,13 @@
   --glass:rgba(26,21,18,.64);
   --glass-line:rgba(255,246,230,.16);
   --on-glass:#f6efe3;
-  --muted:#8a7f72;
+  --muted:#695d50;
   --f-script:"Pinyon Script","Snell Roundhand","Apple Chancery",cursive;
   --f-caps:"Marcellus",Georgia,"Times New Roman",serif;
   --f-ui:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;}
 .museum-root [hidden]{display:none!important}
-.museum-root #c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.museum-root #c{touch-action:none;position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .museum-root button{font:inherit;cursor:pointer}
 .museum-root button:focus-visible,.museum-root input:focus-visible,.museum-root select:focus-visible,.museum-root label:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 .museum-root .hud-top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
@@ -44,12 +44,7 @@
 .museum-root #action[hidden]{display:none!important}
 .museum-root .ntag{position:fixed;left:0;top:0;z-index:3;transform:translate(-50%,-100%);pointer-events:none;background:var(--glass);color:var(--on-glass);font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .museum-root .ntag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#e9c46a;margin-right:6px;vertical-align:1px}
-@media (max-width:560px){.museum-root .chip{padding:6px 10px}
-.museum-root .chip .n{font-size:21px}
-.museum-root .chip .d{font-size:9px;letter-spacing:.1em;white-space:nowrap}
-.museum-root .hud-btns{gap:6px}
-.museum-root .gbtn{padding:7px 11px;font-size:12px}}
-.museum-root #bubble{position:fixed;left:0;top:0;z-index:4;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+.museum-root #bubble{position:fixed;left:0;top:0;z-index:4;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px;transition:opacity 0.35s ease}
 .museum-root #bubble p{background:#fffdf8;color:var(--ink);font-size:15px;padding:9px 14px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.22);max-width:240px;text-align:center;position:relative}
 .museum-root #bubble p::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fffdf8}
 .museum-root #bubble span{background:var(--glass);color:var(--on-glass);font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
@@ -118,6 +113,10 @@
 .museum-root .card.wish .f{margin-bottom:12px;position:relative;z-index:1}
 .museum-root .f textarea{font:inherit;font-size:15px;color:var(--ink);background:#fffdf8;border:1px solid #d9cfbf;border-radius:8px;padding:9px 11px;width:100%;box-sizing:border-box;resize:vertical;-webkit-user-select:text;user-select:text}
 .museum-root .card.wish input{-webkit-user-select:text;user-select:text}
+.museum-root .wish-item{background:#fff;border:1px solid rgba(168,132,63,.25);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:3px}
+.museum-root .wish-author{font-weight:600;font-size:13px;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
+.museum-root .wish-date{font-size:11px;font-weight:400;color:var(--muted)}
+.museum-root .wish-text{font-size:13px;color:#4a3f35;font-style:italic;line-height:1.4;margin:0}
 .museum-root #photo{flex-direction:column;gap:14px}
 .museum-root .polaroid{background:#fffdf8;padding:12px 12px 18px;box-shadow:0 24px 70px rgba(0,0,0,.45);transform:rotate(-1.5deg);max-width:min(88vw,560px);margin-top:auto}
 .museum-root .polaroid img{display:block;width:100%;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
@@ -130,52 +129,98 @@
 @keyframes museum-flash{0%{opacity:.95}100%{opacity:0}}
 .museum-root #b-menu{display:none}
 
-/* Always ensure touch joystick is visible on touch screens & narrow displays */
-@media (hover: none), (pointer: coarse), (max-width: 900px) {
-  .museum-root #joy { display: block !important; }
-  .museum-root #hint { display: none !important; }
+/* Keep the paper panels scrollable while the canvas owns game gestures. */
+.museum-root .overlay,.museum-root #sheet{
+  top:var(--panel-top,0px);bottom:auto;height:100%;height:min(100dvh,var(--panel-height,100dvh));
+  overscroll-behavior:contain;touch-action:pan-y pinch-zoom
 }
+.museum-root .overlay{flex-direction:column;justify-content:flex-start}
+.museum-root .overlay>*{flex-shrink:0;min-width:0}
+.museum-root .card,.museum-root .polaroid,.museum-root .lb{max-width:100%;overflow-wrap:anywhere}
+.museum-root .card{width:min(100%,500px)}
+.museum-root .polaroid{width:min(100%,560px)}
+.museum-root .lb{width:min(100%,520px)}
+.museum-root .lb img{object-fit:contain}
+.museum-root .card .secondary-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.museum-root .share-link{font:14px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;padding:12px;border:1px solid #d5c9b6;border-radius:8px;background:#fffdf8;color:var(--ink);user-select:all;-webkit-user-select:all}
+.museum-root #sh-wa{background:#176434}
+.museum-root #sh-native{background:#473c34}
+.museum-root .card .host,.museum-root .card .count,.museum-root .card .sub,.museum-root legend{color:#76562a}
+.museum-root .wish-author{gap:8px;flex-wrap:wrap}
+.museum-root .wish-date{white-space:normal}
+.museum-root .upl input{width:100%;height:100%}
+.museum-root #sh-done,.museum-root #sh-dl-wishes-csv{color:var(--ink);background:#fffdf8;border:1px solid #b9ac99}
+.museum-root .card button,.museum-root #sheet button,.museum-root .gbtn,.museum-root .upl{line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.museum-root :is(.pbtn,.tbtn,.gbtn,.mini,.upl){min-height:44px;max-width:100%}
+.museum-root .upl{display:inline-flex;align-items:center;justify-content:center}
+.museum-root :is(button,.upl):active{filter:brightness(.9)}
+.museum-root .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.museum-root .chk{min-height:44px}
+.museum-root .rsvp-cta{background:var(--gold);color:#fffdf8}
+.museum-root .rsvp-cta:hover{filter:brightness(.92);background:var(--gold)}
+.museum-root .rsvp-saved{font-size:13px;color:#3f5c3a;background:rgba(111,138,94,.12);border:1px solid rgba(111,138,94,.3);border-radius:8px;padding:8px 12px;margin:0 0 12px;text-align:center}
+.museum-root .rsvp-label{font-size:12px;color:var(--muted);font-weight:500}
+.museum-root .rsvp-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.museum-root .rsvp-opt{min-height:44px;border-radius:10px;border:1px solid #d9cfbf;background:#fffdf8;color:var(--ink);padding:10px 12px;font-size:14px;font-weight:500;transition:all .15s ease}
+.museum-root .rsvp-opt.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 
-@media (max-width:640px){
-  .museum-root #b-menu{display:inline-flex;flex:none}
-  .museum-root .hud-btns{display:none;position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 54px);flex-direction:column;align-items:stretch;gap:4px;
-    background:rgba(26,21,18,.92);border:1px solid var(--glass-line);border-radius:16px;padding:8px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);min-width:210px;box-shadow:0 12px 36px rgba(0,0,0,0.5)}
+@media (max-width:900px),(max-height:500px) and (orientation:landscape){
+  .museum-root .hud-top,.museum-root .hud-bottom{
+    padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))
+  }
+  .museum-root .hud-top{z-index:6;align-items:flex-start;padding-top:calc(env(safe-area-inset-top) + 8px)}
+  .museum-root .chip{flex:0 1 auto;max-width:calc(100% - 88px);padding:8px 12px;background:rgba(29,24,21,.88)}
+  .museum-root .chip .n,.museum-root .chip .d{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .museum-root .chip .n{font-size:24px}
+  .museum-root .chip .d{font-size:12px;letter-spacing:.04em}
+  .museum-root #b-menu{display:inline-flex;flex:none;justify-content:center;min-width:68px;font-size:15px;background:rgba(29,24,21,.92)}
+  .museum-root .hud-btns{
+    display:none;position:absolute;top:calc(100% + 6px);right:max(12px,env(safe-area-inset-right));
+    width:min(224px,calc(100% - 24px));max-height:calc(100dvh - 88px - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;
+    flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:4px;
+    padding:6px;border:1px solid var(--glass-line);border-radius:14px;background:#27211d;box-shadow:0 8px 28px #0006
+  }
   .museum-root .hud-btns.open{display:flex}
-  .museum-root .hud-btns .gbtn{background:rgba(255,255,255,0.06);border-color:transparent;justify-content:space-between;font-size:15px;padding:12px 16px;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:10px}
-  .museum-root .hud-btns .gbtn:hover{background:rgba(255,255,255,0.12)}
-  .museum-root .chip{max-width:calc(100vw - 120px);min-width:0;padding:6px 10px}
-  .museum-root .chip .n{font-size:19px;overflow:hidden;text-overflow:ellipsis}
-  .museum-root .chip .d{font-size:9px;letter-spacing:.08em;overflow:hidden;text-overflow:ellipsis}
-  .museum-root #joy{width:108px;height:108px}
-  .museum-root #knob{width:48px;height:48px;margin:-24px 0 0 -24px}
-  .museum-root .right-actions{gap:8px}
-  .museum-root .right-actions .gbtn:not(#action){padding:9px 14px;font-size:13px;border-radius:999px}
-  .museum-root #action{font-size:15px;padding:12px 18px;border-radius:999px}
-  .museum-root #bubble p{max-width:200px;font-size:14px}
-  .museum-root .ntag{font-size:11px}
-  .museum-root .f input,.museum-root .f select,.museum-root .f textarea{font-size:16px}
-  .museum-root .lb .row,.museum-root #photo .row{flex-wrap:wrap;justify-content:center}
-  .museum-root .card{padding:28px 18px 22px;border-radius:12px}
-  .museum-root .wtitle{font-size:38px}
-}
-
-@media (max-width:440px){
-  .museum-root #joy{width:92px;height:92px}
+  .museum-root .hud-btns .gbtn{flex-shrink:0;justify-content:space-between;border-radius:8px;background:#38302b;backdrop-filter:none;padding:10px 14px}
+  .museum-root .gbtn{font-size:15px}
+  .museum-root .hud-bottom{padding-bottom:calc(env(safe-area-inset-bottom) + 12px);align-items:flex-end}
+  .museum-root .right-actions{display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:6px;max-width:calc(100% - 102px)}
+  .museum-root .right-actions .gbtn{justify-content:center;text-align:center;padding:8px 10px;background:rgba(29,24,21,.88)}
+  .museum-root #action{grid-column:1/-1;justify-self:end}
+  .museum-root #joy{width:clamp(84px,22vw,108px);height:clamp(84px,22vw,108px)}
   .museum-root #knob{width:42px;height:42px;margin:-21px 0 0 -21px}
-  .museum-root .hud-bottom{padding-left:12px;padding-right:12px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
-  .museum-root .hud-top{padding-left:12px;padding-right:12px}
-  .museum-root .right-actions .gbtn{padding:8px 11px;font-size:12px}
-  .museum-root #action{padding:10px 14px;font-size:13px}
-  .museum-root .chip .n{font-size:17px}
-  .museum-root .card h1{font-size:clamp(36px, 12vw, 48px)}
+  .museum-root #bubble p{max-width:min(200px,65vw)}
+  .museum-root .ntag{max-width:45vw;overflow:hidden;text-overflow:ellipsis}
+  .museum-root .overlay{padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .museum-root .card{padding:28px clamp(22px,5vw,32px) 24px;border-radius:12px}
+  .museum-root .card h1{font-size:clamp(38px,10vw,54px);line-height:1.1}
+  .museum-root .card .date{letter-spacing:.06em}
+  .museum-root .card .actions{gap:8px;margin-top:18px}
+  .museum-root .card .secondary-actions>*{flex:1 1 105px}
+  .museum-root .pbtn{font-size:16px;padding:12px 16px}
+  .museum-root .tbtn,.museum-root .upl,.museum-root .mini,.museum-root .f label{font-size:14px}
+  .museum-root .note,.museum-root .sh-sub,.museum-root .wish-text,.museum-root .card .rsvp{font-size:14px;line-height:1.5}
+  .museum-root .f input,.museum-root .f select,.museum-root .f textarea{font-size:16px;min-height:44px}
+  .museum-root #sheet{padding:0 max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));scroll-padding-top:76px}
+  .museum-root .sh-head{position:sticky;z-index:2;top:0;padding:calc(8px + env(safe-area-inset-top)) 0 8px;background:var(--paper);border-bottom:1px solid #d9cfbf;margin-bottom:12px}
+  .museum-root fieldset{gap:14px}
+  .museum-root legend{font-size:13px;letter-spacing:.1em}
+  .museum-root .photo-row{grid-template-columns:56px minmax(0,1fr);gap:10px}
+  .museum-root .thumb{width:56px;height:70px}
+  .museum-root .sh-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .museum-root #sh-share-now{grid-column:1/-1;grid-row:1}
+  .museum-root .lb .row,.museum-root #photo .row{flex-wrap:wrap;justify-content:center;gap:6px;max-width:100%}
+  .museum-root .lb img{border-width:8px;max-height:60dvh}
+  .museum-root .pcap{font-size:clamp(26px,8vw,34px)}
+  .museum-root .phint{text-align:center}
 }
-
-@media (max-height:480px) and (orientation:landscape){
-  .museum-root #joy{width:86px;height:86px}
-  .museum-root #knob{width:40px;height:40px;margin:-20px 0 0 -20px}
+@media (max-width:420px){
+  .museum-root .two{grid-template-columns:1fr}
+  .museum-root .hud-bottom{gap:6px}
+}
+@media (max-height:500px) and (orientation:landscape){
   .museum-root .chip .d{display:none}
-  .museum-root .hud-btns{top:calc(env(safe-area-inset-top,0px) + 50px);max-height:calc(100vh - 70px);overflow-y:auto}
-  .museum-root .card{margin:6px auto}
-  .museum-root .lb img{max-height:52vh}
+  .museum-root #joy{width:80px;height:80px}
+  .museum-root .lb img{max-height:46dvh}
 }
 @media (prefers-reduced-motion:reduce){.museum-root *{transition:none!important;animation:none!important}}

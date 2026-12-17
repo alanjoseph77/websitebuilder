@@ -16,7 +16,7 @@ const CONFIG = {
   searchEngine: 'api.indexnow.org',
 };
 
-function submitUrls(paths = ['/']) {
+function submitUrls(paths = ['/', '/llms.txt', '/llms-full.txt', '/sitemap.xml']) {
   const urlList = paths.map(p => `https://${CONFIG.host}${p}`);
 
   const payload = JSON.stringify({

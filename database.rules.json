@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "wishes": {
+      ".read": true,
+      ".write": true
+    },
+    "museumInvites": {
+      "$id": {
+        ".read": true,
+        ".write": "$id.matches(/^[a-f0-9]{24}$/) && !data.exists() && newData.exists()",
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 8388608"
+      }
+    },
+    "museumReplies": {
+      "$board": {
+        ".read": true,
+        "$replyId": {
+          ".write": "$board.matches(/^[A-Za-z0-9_-]{16,64}$/) && !data.exists() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1024"
+        }
+      }
+    }
+  }
+}

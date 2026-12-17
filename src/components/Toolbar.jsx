@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { useBuilder } from '../context/BuilderContext'
 import { downloadSite } from '../utils/downloadCode'
-import { Flame, Smartphone, Tablet, Monitor, Eye, Pencil, Download, Loader2, Undo2, Redo2, ArrowLeft, ChevronDown } from 'lucide-react'
+import { Flame, Smartphone, Tablet, Monitor, Eye, Pencil, Download, Loader2, Undo2, Redo2, ArrowLeft, ChevronDown, Share2 } from 'lucide-react'
+import ShareModal from './ShareModal'
 
 const S = {
   toolbar: {
@@ -134,6 +135,7 @@ export default function Toolbar({ onBack }) {
   const [renamingId, setRenamingId] = useState(null)
   const [renameVal, setRenameVal] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [showShareModal, setShowShareModal] = useState(false)
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 840)
 
   useEffect(() => {
@@ -262,6 +264,21 @@ export default function Toolbar({ onBack }) {
         </button>
         
         <button 
+          style={{
+            ...S.btn('secondary', isMobile), 
+            background: 'linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(168,85,247,0.2) 100%)', 
+            border: '1px solid rgba(168,85,247,0.4)', 
+            color: '#c084fc',
+            padding: isMobile ? '6px 8px' : '7px 14px'
+          }} 
+          onClick={() => setShowShareModal(true)} 
+          title="Share live site via URL"
+        >
+          <Share2 size={15} />
+          {!isMobile && <span>Share</span>}
+        </button>
+
+        <button 
           style={{...S.btn('primary', isMobile), background: '#3b82f6', padding: isMobile ? '6px 10px' : '7px 16px'}} 
           onClick={handleDownload}
           disabled={downloading}
@@ -271,6 +288,13 @@ export default function Toolbar({ onBack }) {
           <span>{downloading ? (isMobile ? '...' : ' Exporting...') : ' Export'}</span>
         </button>
       </div>
+
+      {showShareModal && (
+        <ShareModal 
+          project={state} 
+          onClose={() => setShowShareModal(false)} 
+        />
+      )}
     </div>
   )
 }

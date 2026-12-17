@@ -1,11 +1,13 @@
 /*
- * Celebration Museum for websitebuilder — startMuseum(root, { onExit, shared }) builds the 3D museum inside `root` and returns a dispose function.
+ * Celebration Museum for websitebuilder — startMuseum(root, { draft, initialConfig, onExit, shared }) builds the 3D museum inside `root` and returns a dispose function.
  * Generated from the museum page; edit freely.
  */
 import * as THREE from 'three';
 import Paint from './paint.js';
 import * as Characters from './characters.js';
 import { eraseShared, explain, linkFor, madeLinks, readWishes, sendWish, shareOnline, sharingReady, shrinkPhoto } from '../cloud/share';
+import { generateMuseumShareUrl } from '../utils/shareUtils.js';
+import { saveMuseum, reply } from './library.js';
 
 const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Marcellus&family=Pinyon+Script&display=swap';
 
@@ -19,7 +21,9 @@ const MARKUP = `<canvas id="c" tabindex="0" aria-label="Walkable 3D celebration 
     <button class="gbtn" id="b-look" type="button">Painted <kbd>P</kbd></button>
     <button class="gbtn" id="b-time" type="button">Afternoon <kbd>T</kbd></button>
     <button class="gbtn" id="b-invite" type="button">Invitation</button>
+    <button class="gbtn" id="b-rsvp" type="button" hidden>RSVP</button>
     <button class="gbtn" id="b-edit" type="button">Personalize</button>
+    <button class="gbtn" id="b-share" type="button" style="color: #fde047; border-color: rgba(253, 224, 71, 0.4);">Share</button>
   </div>
 </div>
 
@@ -52,12 +56,14 @@ const MARKUP = `<canvas id="c" tabindex="0" aria-label="Walkable 3D celebration 
   </div>
 </div>
 <div class="overlay" id="wishbox" hidden></div>
+<div class="overlay" id="rsvpbox" hidden></div>
 <div class="overlay" id="photo" hidden></div>
+<div class="overlay" id="sharebox" hidden></div>
 <div id="flash" hidden></div>
 <aside id="sheet" hidden aria-label="Personalize the museum"></aside>`;
 
 /* shared: a museum opened from someone's link — { id, key, data, photos } */
-export function startMuseum(root, { onExit, shared } = {}) {
+export function startMuseum(root, { draft, initialConfig, onExit, shared } = {}) {
 /* fonts used by the museum (loaded once) */
 if (!document.querySelector('link[data-museum-fonts]')) {
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS_HREF; l.setAttribute('data-museum-fonts', ''); document.head.appendChild(l);
@@ -65,6 +71,25 @@ if (!document.querySelector('link[data-museum-fonts]')) {
 root.classList.add('museum-root');
 root.innerHTML = MARKUP;
 const $ = id => root.querySelector('#' + id);
+const isShared = Boolean(shared || initialConfig || (typeof window !== 'undefined' && (window.location.hash.includes('museum=') || window.location.search.includes('museum='))));
+
+if (isShared) {
+  const backBtn = $('b-back');
+  if (backBtn && !shared) backBtn.hidden = true;
+  const lookBtn = $('b-look');
+  if (lookBtn) lookBtn.hidden = true;
+  const timeBtn = $('b-time');
+  if (timeBtn) timeBtn.hidden = true;
+  const editBtn = $('b-edit');
+  if (editBtn) {
+    editBtn.textContent = 'Personalize';
+    editBtn.style.background = 'linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(245, 158, 11, 0.25))';
+    editBtn.style.borderColor = 'rgba(234, 179, 8, 0.6)';
+    editBtn.style.color = '#fef08a';
+    editBtn.style.fontWeight = '600';
+  }
+}
+
 /* listeners on window/document are tracked so closing the museum removes them */
 const offs = [];
 function on(target, type, fn, opts){ target.addEventListener(type, fn, opts); offs.push(() => target.removeEventListener(type, fn, opts)); }
@@ -73,7 +98,8 @@ let disposed = false, rafId = 0;
 
 const PHOTO_COUNT = 9;
 const STORE = 'wedding-museum-v1';
-const WISH_STORE = 'wedding-museum-wishes-v1';
+const WISH_STORE = draft ? `wedding-museum-wishes-${draft.id}` : (initialConfig?.wishBoardId ? `wedding-museum-wishes-${initialConfig.wishBoardId}` : 'wedding-museum-wishes-v1');
+const replyBoardForDraft = draft ? (draft.id === 'original' ? JSON.parse(draft.publicKey).n.slice(0, 32) : draft.id) : null;
 let painted = false;
 
 /* ---------- celebrations ---------- */
@@ -116,17 +142,41 @@ const DEFAULT = {
   date:'2026-12-12', time:'10:30',
   venue:'Sea Breeze Gardens', city:'Fort Kochi, Kerala',
   rsvp:THEMES.wedding.rsvp, message:THEMES.wedding.message,
+  wishBoardId: null,
+  replyBoard: null,
+  replyKey: null,
   photos:THEMES.wedding.captions.map(c=>({caption:c,src:null}))
 };
 const clone = o => JSON.parse(JSON.stringify(o));
+function normalizeConfig(raw, fallback = DEFAULT) {
+  const c = Object.assign(clone(fallback), raw || {});
+  if (!THEMES[c.theme]) c.theme = 'wedding';
+  c.wishBoardId = raw?.wishBoardId || null;
+  c.replyBoard = raw?.replyBoard || null;
+  c.replyKey = raw?.replyKey || null;
+  c.photos = DEFAULT.photos.map((p, i) => Object.assign(
+    {},
+    { caption: THEMES[c.theme].captions[i] || p.caption, src: null },
+    (raw?.photos || [])[i] || {},
+    raw?.captions ? { caption: raw.captions[i] } : {}
+  ));
+  delete c.captions;
+  return c;
+}
 function load(){
+  if (initialConfig) {
+    return normalizeConfig(initialConfig);
+  }
+  if (draft) {
+    const c = draft.config ? normalizeConfig(draft.config) : clone(DEFAULT);
+    c.replyBoard = replyBoardForDraft;
+    c.replyKey = draft.publicKey;
+    return c;
+  }
   try{
     const s = localStorage.getItem(STORE);
     if(s){
-      const o = JSON.parse(s); const c = Object.assign(clone(DEFAULT), o);
-      if(!THEMES[c.theme]) c.theme='wedding';
-      c.photos = DEFAULT.photos.map((p,i)=>Object.assign({}, { caption:THEMES[c.theme].captions[i], src:null }, (o.photos||[])[i]||{}));
-      return c;
+      return normalizeConfig(JSON.parse(s));
     }
   }catch(e){}
   return clone(DEFAULT);
@@ -146,6 +196,17 @@ let cfg = shared ? fromLink(shared.data) : load();
 let storeWarn = '';
 function save(){
   if(shared) return;
+  if (draft) {
+    const snapshot = clone(cfg);
+    draft.config = snapshot;
+    draft.updated = Date.now();
+    storeWarn = '';
+    saveMuseum(draft, snapshot).catch(() => {
+      storeWarn = 'Could not save these photos on this device. Please try smaller images.';
+    });
+    return;
+  }
+  if (initialConfig) return;
   try{ localStorage.setItem(STORE, JSON.stringify(cfg)); storeWarn=''; }
   catch(e){
     storeWarn = 'These photos are too large to remember on this device. They stay until you close this page.';
@@ -186,10 +247,10 @@ function loadImg(i){
   const src = cfg.photos[i].src;
   if(!src){ imgs[i]=null; return; }
   const im = new Image();
-  im.onload = ()=>{ imgs[i]=im; if(frames[i]) drawFrame(i); };
+  im.onload = ()=>{ if(disposed || cfg.photos[i].src !== src) return; imgs[i]=im; if(frames[i]) drawFrame(i); };
   im.src = src;
 }
-const ready = i => imgs[i] && imgs[i].complete && imgs[i].naturalWidth>0;
+const ready = i => Boolean(imgs[i] && (imgs[i].complete !== false) && ((imgs[i].naturalWidth || imgs[i].width) > 0));
 
 /* ---------- three setup ---------- */
 const canvas = $('c');
@@ -365,9 +426,12 @@ function drawPlaceholder(x,w,h,i){
   x.fillText('Your photo here', w/2, h-28*s);
 }
 function drawCover(x,im,dx,dy,w,h,zoom){
-  const s=Math.max(w/im.naturalWidth,h/im.naturalHeight)*(zoom||1);
-  const dw=im.naturalWidth*s, dh=im.naturalHeight*s;
-  x.drawImage(im, dx+(w-dw)/2, dy+(h-dh)*.35, dw, dh);
+  const iw = im.naturalWidth || im.width;
+  const ih = im.naturalHeight || im.height;
+  if (!iw || !ih) return;
+  const s = Math.max(w/iw, h/ih) * (zoom || 1);
+  const dw = iw * s, dh = ih * s;
+  x.drawImage(im, dx + (w - dw) / 2, dy + (h - dh) * 0.35, dw, dh);
 }
 function fitFont(x,text,weight,family,size,maxW){
   let s=size; x.font=`${weight} ${s}px ${family}`;
@@ -478,17 +542,266 @@ const BENCH_X=hx-3.2;
   interactables.push({x:bx-1,z:0,r:1.7,label:'Sit together',act:()=>sit()});
 })();
 function drawScreen(t){
-  const x=scrC.getContext('2d'), w=1280, h=720, per=6;
-  const k=Math.floor(t/per)%PHOTO_COUNT, f=(t%per)/per;
-  if(ready(k)){ x.fillStyle='#000'; x.fillRect(0,0,w,h); drawCover(x,imgs[k],0,0,w,h,1+f*.06); }
-  else drawPlaceholder(x,w,h,k);
-  const gr=x.createLinearGradient(0,h*.6,0,h); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,.55)');
-  x.fillStyle=gr; x.fillRect(0,h*.6,w,h*.4);
-  x.fillStyle='#fff'; x.textAlign='left'; x.font='400 40px Marcellus, Georgia, serif';
-  x.fillText(cfg.photos[k].caption||'',48,h-48);
-  const fade = f>.92 ? (f-.92)/.08 : f<.06 ? 1-f/.06 : 0;
-  if(fade>0){ x.fillStyle=`rgba(0,0,0,${fade})`; x.fillRect(0,0,w,h); }
-  scrTex.needsUpdate=true;
+  const x = scrC.getContext('2d'), w = 1280, h = 720, per = 6;
+  const th = T();
+
+  // Find all ready uploaded photos
+  const uploadedIndices = [];
+  for (let i = 0; i < PHOTO_COUNT; i++) {
+    if (ready(i)) uploadedIndices.push(i);
+  }
+
+  // Sequence: If photos are uploaded, show each photo with motion, followed by the themed grand celebration slide!
+  const hasPhotos = uploadedIndices.length > 0;
+  const totalSlides = hasPhotos ? uploadedIndices.length + 1 : 1;
+  const slideIdx = Math.floor(t / per) % totalSlides;
+  const f = (t % per) / per;
+  const isCelebrationSlide = !hasPhotos || (slideIdx === uploadedIndices.length);
+  const photoIdx = isCelebrationSlide ? null : uploadedIndices[slideIdx];
+
+  if (!isCelebrationSlide && photoIdx !== null) {
+    // === PHOTO SLIDE with Cinematic Ken Burns Motion ===
+    x.fillStyle = '#0d0b09';
+    x.fillRect(0, 0, w, h);
+
+    const zoom = 1.0 + f * 0.08;
+    const panX = Math.sin(t * 0.35 + photoIdx) * 26;
+    const panY = Math.cos(t * 0.28 + photoIdx) * 15;
+    drawCover(x, imgs[photoIdx], panX, panY, w, h, zoom);
+
+    // Subtle floating sparkles over photo to keep it festive
+    if (cfg.theme === 'birthday') {
+      const bColors = ['#f43f5e', '#ec4899', '#a855f7', '#3b82f6', '#10b981', '#f59e0b'];
+      for (let ci = 0; ci < 8; ci++) {
+        const cy = ((t * 40 + ci * 110) % (h + 40)) - 20;
+        const cx = (ci * 160 + Math.sin(t * 1.5 + ci) * 35) % w;
+        x.fillStyle = bColors[(ci * 2) % bColors.length];
+        x.save();
+        x.translate(cx, cy);
+        x.rotate(t * 2 + ci);
+        x.globalAlpha = 0.55;
+        x.fillRect(-5, -5, 10, 5);
+        x.restore();
+      }
+    }
+
+    // Lower-third cinematic gradient vignette
+    const gr = x.createLinearGradient(0, h * 0.62, 0, h);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.4, 'rgba(0,0,0,0.65)');
+    gr.addColorStop(1, 'rgba(0,0,0,0.92)');
+    x.fillStyle = gr;
+    x.fillRect(0, h * 0.62, w, h * 0.38);
+
+    // Lower-third badge and caption
+    x.textAlign = 'left';
+    x.textBaseline = 'alphabetic';
+    x.fillStyle = '#fde047';
+    x.font = '600 22px Jost, sans-serif';
+    const badgeTitle = cfg.theme === 'birthday' 
+      ? `🎉 Birthday Celebration · ${cfg.name1}`
+      : cfg.theme === 'baby'
+      ? `🍼 Baby Shower · ${titleOf()}`
+      : `💍 Wedding Celebration · ${titleOf()}`;
+    x.fillText(badgeTitle, 56, h - 84);
+
+    x.fillStyle = '#ffffff';
+    x.font = '400 36px Marcellus, Georgia, serif';
+    const caption = cfg.photos[photoIdx]?.caption || 'Memories & Celebrations';
+    x.fillText(caption, 56, h - 38);
+
+    // Photo counter on the bottom right
+    x.textAlign = 'right';
+    x.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    x.font = '500 22px Jost, sans-serif';
+    x.fillText(`${slideIdx + 1} / ${uploadedIndices.length}`, w - 56, h - 38);
+
+  } else {
+    // === GRAND THEMED CELEBRATION SLIDE ===
+    if (cfg.theme === 'birthday') {
+      const bgGrad = x.createRadialGradient(w/2, 280, 80, w/2, 340, 750);
+      bgGrad.addColorStop(0, '#5b1b8f');
+      bgGrad.addColorStop(0.55, '#3b0764');
+      bgGrad.addColorStop(1, '#180326');
+      x.fillStyle = bgGrad;
+      x.fillRect(0, 0, w, h);
+
+      // Festive garland bunting at top
+      x.strokeStyle = 'rgba(255,255,255,0.3)';
+      x.lineWidth = 2.5;
+      x.beginPath();
+      x.moveTo(0, 75);
+      x.quadraticCurveTo(w/2, 130, w, 75);
+      x.stroke();
+      const bCount = 14;
+      for (let bi = 0; bi < bCount; bi++) {
+        const bt = (bi + 0.5) / bCount;
+        const bx = bt * w;
+        const by = 75 + Math.sin(bt * Math.PI) * 55;
+        x.fillStyle = th.deco[bi % 4];
+        x.beginPath();
+        x.moveTo(bx - 18, by);
+        x.lineTo(bx + 18, by);
+        x.lineTo(bx, by + 34);
+        x.closePath();
+        x.fill();
+      }
+
+      // Celebratory Birthday Typography (positioned in upper half above seated avatar)
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillStyle = '#fde047';
+      x.font = '600 28px Jost, sans-serif';
+      x.fillText('✦ HAPPY BIRTHDAY CELEBRATION ✦', w/2, 145);
+
+      x.fillStyle = '#ffffff';
+      fitFont(x, (cfg.name1 || 'BIRTHDAY STAR').toUpperCase(), '700', 'Marcellus, Georgia, serif', 84, 1100);
+      x.fillText((cfg.name1 || 'BIRTHDAY STAR').toUpperCase(), w/2, 230);
+
+      if (cfg.age) {
+        x.fillStyle = '#f472b6';
+        x.font = '600 42px Jost, sans-serif';
+        x.fillText(`Turning ${cfg.age} Years Young! 🎂🎉`, w/2, 315);
+      } else {
+        x.fillStyle = '#f472b6';
+        x.font = '600 36px Jost, sans-serif';
+        x.fillText('Wishing you joy, love & happiness! 🎂🎉', w/2, 315);
+      }
+
+      x.fillStyle = '#e9d5ff';
+      x.font = '400 26px Jost, sans-serif';
+      x.fillText(cfg.line || 'Cake, music and a room full of memories ✨', w/2, 385);
+
+      // Bottom date & venue badge
+      x.fillStyle = 'rgba(255,255,255,0.7)';
+      x.font = '500 22px Jost, sans-serif';
+      x.fillText(`${fmtDate(cfg.date)}  ·  ${cfg.venue}`, w/2, h - 52);
+
+    } else if (cfg.theme === 'baby') {
+      const bgGrad = x.createRadialGradient(w/2, 280, 100, w/2, 340, 750);
+      bgGrad.addColorStop(0, '#1e3a8a');
+      bgGrad.addColorStop(0.65, '#0f172a');
+      bgGrad.addColorStop(1, '#020617');
+      x.fillStyle = bgGrad;
+      x.fillRect(0, 0, w, h);
+
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillStyle = '#93c5fd';
+      x.font = '500 28px Jost, sans-serif';
+      x.fillText('🍼 A SWEET LITTLE CELEBRATION 🍼', w/2, 145);
+
+      x.fillStyle = '#ffffff';
+      fitFont(x, titleOf().toUpperCase(), '700', 'Marcellus, Georgia, serif', 80, 1100);
+      x.fillText(titleOf().toUpperCase(), w/2, 230);
+
+      x.fillStyle = '#fbcfe8';
+      x.font = '500 40px Jost, sans-serif';
+      x.fillText('Welcome Little One! ✨', w/2, 315);
+
+      x.fillStyle = '#bfdbfe';
+      x.font = '400 26px Jost, sans-serif';
+      x.fillText(cfg.line || 'Love, warmth and new beginnings', w/2, 385);
+
+      x.fillStyle = 'rgba(255,255,255,0.7)';
+      x.font = '500 22px Jost, sans-serif';
+      x.fillText(`${fmtDate(cfg.date)}  ·  ${cfg.venue}`, w/2, h - 52);
+
+    } else {
+      const bgGrad = x.createRadialGradient(w/2, 280, 100, w/2, 340, 750);
+      bgGrad.addColorStop(0, '#451a03');
+      bgGrad.addColorStop(0.65, '#241005');
+      bgGrad.addColorStop(1, '#0c0704');
+      x.fillStyle = bgGrad;
+      x.fillRect(0, 0, w, h);
+
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillStyle = '#d4af37';
+      x.font = '500 28px Jost, sans-serif';
+      x.fillText('✦ WEDDING CELEBRATION ✦', w/2, 140);
+
+      x.fillStyle = '#ffffff';
+      fitFont(x, `${cfg.name1} & ${cfg.name2}`, '400', '"Pinyon Script", cursive', 120, 1100);
+      x.fillText(`${cfg.name1} & ${cfg.name2}`, w/2, 230);
+
+      x.fillStyle = '#fbbf24';
+      x.font = '400 36px Marcellus, Georgia, serif';
+      x.fillText('Forever Starts Here 💍', w/2, 320);
+
+      x.fillStyle = '#e2d8ce';
+      x.font = '400 26px Jost, sans-serif';
+      x.fillText(cfg.line || 'Together with our families and friends', w/2, 385);
+
+      x.fillStyle = 'rgba(255,255,255,0.7)';
+      x.font = '500 22px Jost, sans-serif';
+      x.fillText(`${fmtDate(cfg.date)}  ·  ${cfg.venue}`, w/2, h - 52);
+    }
+
+    // Continuous floating balloons and confetti for grand celebration
+    if (cfg.theme === 'birthday') {
+      const bColors = ['#f43f5e', '#ec4899', '#a855f7', '#3b82f6', '#10b981', '#f59e0b'];
+      for (let bi = 0; bi < 8; bi++) {
+        const bSpeed = 45 + (bi * 7) % 30;
+        const by = h + 100 - ((t * bSpeed + bi * 160) % (h + 250));
+        const bx = 90 + (bi * 165) + Math.sin(t * 1.5 + bi) * 32;
+        const br = 28 + (bi % 3) * 6;
+        x.fillStyle = bColors[bi % bColors.length];
+        x.beginPath();
+        x.ellipse(bx, by, br, br * 1.25, 0, 0, Math.PI * 2);
+        x.fill();
+        x.strokeStyle = 'rgba(255,255,255,0.4)';
+        x.lineWidth = 1.5;
+        x.beginPath();
+        x.moveTo(bx, by + br * 1.25);
+        x.quadraticCurveTo(bx + Math.sin(t * 2 + bi) * 14, by + br * 1.25 + 30, bx, by + br * 1.25 + 60);
+        x.stroke();
+      }
+      for (let ci = 0; ci < 26; ci++) {
+        const cy = ((t * 85 + ci * 85) % (h + 80)) - 40;
+        const cx = (ci * 52 + Math.sin(t * 2.2 + ci) * 45) % w;
+        x.fillStyle = bColors[(ci * 3) % bColors.length];
+        x.save();
+        x.translate(cx, cy);
+        x.rotate(t * 3 + ci);
+        x.fillRect(-6, -6, 12, 6);
+        x.restore();
+      }
+    } else if (cfg.theme === 'baby') {
+      for (let si = 0; si < 22; si++) {
+        const sx = (si * 64 + Math.cos(t * 0.8 + si) * 30) % w;
+        const sy = (si * 38 + Math.sin(t * 0.9 + si) * 30) % (h - 100) + 40;
+        const sa = 0.3 + 0.7 * Math.abs(Math.sin(t * 2 + si));
+        x.fillStyle = `rgba(255, 255, 255, ${sa})`;
+        x.beginPath();
+        x.arc(sx, sy, 3 + (si % 4), 0, Math.PI * 2);
+        x.fill();
+      }
+    } else {
+      for (let pi = 0; pi < 20; pi++) {
+        const py = ((t * 50 + pi * 85) % (h + 80)) - 40;
+        const px = (pi * 70 + Math.sin(t * 1.2 + pi) * 60) % w;
+        const pa = 0.4 + 0.5 * Math.sin(t * 2 + pi);
+        x.fillStyle = pi % 3 === 0 ? `rgba(244, 63, 94, ${pa})` : `rgba(251, 191, 36, ${pa})`;
+        x.save();
+        x.translate(px, py);
+        x.rotate(t + pi);
+        x.beginPath();
+        x.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
+        x.fill();
+        x.restore();
+      }
+    }
+  }
+
+  // Smooth slide fade transition between slides
+  const fade = f > 0.92 ? (f - 0.92) / 0.08 : f < 0.08 ? 1 - f / 0.08 : 0;
+  if (fade > 0) {
+    x.fillStyle = `rgba(14, 11, 10, ${fade})`;
+    x.fillRect(0, 0, w, h);
+  }
+
+  scrTex.needsUpdate = true;
 }
 
 /* ---------- fixed fixtures: aisle rug, flower stands, plinth lamp, photo arch, wishes board ---------- */
@@ -551,22 +864,29 @@ const wishC=cv(768,972), wishTex=makeTex(wishC);
   const wood=std(0x8a6a4a,{roughness:.7});
   mesh(new THREE.BoxGeometry(1.62,2.02,.05), wood, g, 'wood').position.set(0,1.55,0);
   mesh(new THREE.PlaneGeometry(1.5,1.9), new THREE.MeshBasicMaterial({map:wishTex, color:0xf6f2ea}), g, 'canvas').position.set(0,1.55,.027);
-  [-.6,.6].forEach(x=>{ const l=mesh(new THREE.CylinderGeometry(.03,.035,1.2,8), wood, g, 'wood'); l.position.set(x,.55,.12); l.rotation.x=-.12; });
+  [-.55,.55].forEach(x=>{ const l=mesh(new THREE.CylinderGeometry(.025,.03,.56,8), wood, g, 'wood'); l.position.set(x,.28,-.04); l.rotation.x=.05; });
   const back=mesh(new THREE.CylinderGeometry(.03,.035,2.2,8), wood, g, 'wood'); back.position.set(0,1.05,-.32); back.rotation.x=.3;
   boxes.push([BOARD.x-.85,BOARD.x+.85,BOARD.z-.25,BOARD.z+.45]);
   interactables.push({x:BOARD.x,z:BOARD.z-1.4,r:1.6,label:'Write a wish',act:()=>openWish()});
 })();
 const EXAMPLE_WISHES=[
-  {name:'Ammu', text:'Sending you so much love. Can’t wait to celebrate with you!', example:true},
-  {name:'Rahul', text:'Save me a seat near the dessert table.', example:true},
-  {name:'Grandma', text:'Bless you, always.', example:true}
+  {name:'Ammu', text:'Sending you so much love. Can’t wait to celebrate with you!', time: Date.now() - 3600000, example:true},
+  {name:'Rahul', text:'Save me a seat near the dessert table.', time: Date.now() - 7200000, example:true},
+  {name:'Grandma', text:'Bless you, always.', time: Date.now() - 10800000, example:true}
 ];
 /* wishes guests left through a shared link, newest first */
+function museumLinks() {
+  if (initialConfig || shared) return [];
+  return madeLinks('museum').filter(link => link.draftId === draft?.id);
+}
 let guestWishes=[];
+function allWishes() {
+  return guestWishes.length ? guestWishes.concat(wishes.filter(w => !w.example)) : wishes;
+}
 let wishes=shared ? [] : (function(){ try{ const s=JSON.parse(localStorage.getItem(WISH_STORE)||'null'); if(Array.isArray(s)&&s.length) return s; }catch(e){} return EXAMPLE_WISHES.slice(); })();
 async function fetchWishes(){
   if(document.hidden) return;
-  const from = shared ? [shared] : madeLinks('museum').slice(0,3);
+  const from = shared ? [shared] : museumLinks().slice(0,3);
   if(!from.length || !sharingReady()) return;
   try{
     const lists=await Promise.all(from.map(l=>readWishes(l.id,l.key).catch(()=>[])));
@@ -575,7 +895,188 @@ async function fetchWishes(){
     if(JSON.stringify(next)!==JSON.stringify(guestWishes)){ guestWishes=next; drawWishes(); }
   }catch(_){}
 }
-const wishTimer=setInterval(fetchWishes,30000); offs.push(()=>clearInterval(wishTimer)); fetchWishes();
+if (sharingReady()) {
+  const wishTimer = setInterval(fetchWishes, 30000);
+  offs.push(() => clearInterval(wishTimer));
+  fetchWishes();
+}
+
+const WISH_API = 'https://api.restful-api.dev/objects';
+let wishSyncTimer = null;
+let isSyncingWishes = false;
+
+let pendingWishBoard = null;
+function ensureWishBoard() {
+  if (cfg.wishBoardId) return Promise.resolve(cfg.wishBoardId);
+  if (!pendingWishBoard) {
+    pendingWishBoard = createWishBoard().finally(() => { pendingWishBoard = null; });
+  }
+  return pendingWishBoard;
+}
+async function createWishBoard() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const payload = {
+      name: `wishes_${(cfg.name1 || 'star').toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+      data: {
+        theme: cfg.theme,
+        title: titleOf(),
+        wishes: wishes.filter(w => !w.example)
+      }
+    };
+    const res = await fetch(WISH_API, {
+      signal: controller.signal,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.id) {
+        cfg.wishBoardId = data.id;
+        save();
+        return data.id;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not initialize cloud wish board:', err);
+  } finally {
+    clearTimeout(timeout);
+  }
+  return null;
+}
+
+async function fetchCloudWishes() {
+  const boardId = cfg.wishBoardId;
+  if (!boardId || isSyncingWishes) return;
+  isSyncingWishes = true;
+  try {
+    const res = await fetch(`${WISH_API}/${boardId}`);
+    if (res.ok) {
+      const doc = await res.json();
+      const cloudWishes = doc?.data?.wishes;
+      if (Array.isArray(cloudWishes) && cloudWishes.length > 0) {
+        const seen = new Set();
+        const merged = [];
+        cloudWishes.forEach(w => {
+          const key = `${w.name}::${w.text}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(w);
+          }
+        });
+        wishes.forEach(w => {
+          if (!w.example) {
+            const key = `${w.name}::${w.text}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              merged.push(w);
+            }
+          }
+        });
+        wishes = merged;
+        try { localStorage.setItem(WISH_STORE, JSON.stringify(wishes.slice(0, 50))); } catch (_) {}
+        drawWishes();
+      }
+    }
+  } catch (err) {
+    console.warn('Cloud wishes sync error:', err);
+  } finally {
+    isSyncingWishes = false;
+  }
+}
+
+async function saveWish(name, text) {
+  const newWish = {
+    name,
+    text,
+    time: Date.now()
+  };
+  wishes = wishes.filter(w => !w.example);
+  wishes.unshift(newWish);
+  try { localStorage.setItem(WISH_STORE, JSON.stringify(wishes.slice(0, 50))); } catch (_) {}
+  drawWishes();
+  chime();
+
+  try {
+    let boardId = cfg.wishBoardId;
+    if (!boardId) {
+      boardId = await ensureWishBoard();
+    }
+    if (boardId) {
+      await fetch(`${WISH_API}/${boardId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: {
+            title: titleOf(),
+            updatedAt: Date.now(),
+            wishes: wishes.filter(w => !w.example)
+          }
+        })
+      });
+    }
+  } catch (err) {
+    console.warn('Could not post wish to cloud:', err);
+  }
+}
+
+function downloadWishes(format = 'txt') {
+  const title = titleOf();
+  const dateStr = fmtDate(cfg.date);
+  const themeLabel = T().label;
+  const realWishes = allWishes().filter(w => !w.example);
+  const list = realWishes.length > 0 ? realWishes : wishes;
+
+  if (format === 'csv') {
+    let csv = 'Number,Date Time,Guest Name,Wish Message\n';
+    list.forEach((w, idx) => {
+      const timeStr = w.time ? new Date(w.time).toLocaleString() : '';
+      const safeName = `"${String(w.name || '').replace(/"/g, '""')}"`;
+      const safeText = `"${String(w.text || '').replace(/"/g, '""')}"`;
+      csv += `${idx + 1},"${timeStr}",${safeName},${safeText}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title.replace(/[^a-zA-Z0-9_-]/g, '_')}_wishes.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+
+  let txt = '';
+  txt += '======================================================================\n';
+  txt += `                  ${title.toUpperCase()} — GUEST WISHES BOOK\n`;
+  txt += `                      ${themeLabel.toUpperCase()} CELEBRATION\n`;
+  txt += '======================================================================\n\n';
+  txt += `Celebration: ${title}\n`;
+  txt += `Date       : ${dateStr}\n`;
+  txt += `Venue      : ${cfg.venue || 'Special Celebration'}${cfg.city ? ', ' + cfg.city : ''}\n`;
+  txt += `Total Notes: ${list.length} heartfelt wishes\n`;
+  txt += `Exported   : ${new Date().toLocaleString()}\n\n`;
+  txt += '----------------------------------------------------------------------\n\n';
+
+  list.forEach((w, idx) => {
+    const timeStr = w.time ? new Date(w.time).toLocaleString() : '';
+    txt += `[#${idx + 1}] FROM: ${w.name}${timeStr ? `  (${timeStr})` : ''}\n`;
+    txt += `"${w.text}"\n\n`;
+    txt += '----------------------------------------------------------------------\n\n';
+  });
+
+  txt += '\nWith warmest love and best memories,\nSaved from your Walkable 3D Celebration Museum.\n';
+
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${title.replace(/[^a-zA-Z0-9_-]/g, '_')}_guestbook.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function drawWishes(){
   const x=wishC.getContext('2d'), w=768, h=972, th=T();
   x.fillStyle='#f8f3ea'; x.fillRect(0,0,w,h);
@@ -583,8 +1084,7 @@ function drawWishes(){
   x.textAlign='center'; x.fillStyle=th.ink; fitFont(x,th.board,'400','"Pinyon Script", cursive',84,680); x.fillText(th.board,w/2,128);
   x.fillStyle='#7a6a55'; x.font='500 20px Jost, sans-serif'; x.fillText(titleOf().toUpperCase(),w/2,168);
   let y=228; x.textAlign='left';
-  const own=guestWishes.length?wishes.filter(w=>!w.example):wishes;
-  for(const wsh of guestWishes.concat(own).slice(0,6)){
+  for(const wsh of allWishes().slice(0,6)){
     x.fillStyle='#2b2420'; x.font='italic 400 28px Georgia, serif';
     const lines=wrapText(x,'“'+wsh.text+'”',640).slice(0,3);
     for(const l of lines){ if(y>h-110) break; x.fillText(l,64,y); y+=36; }
@@ -881,24 +1381,24 @@ for(let i=0;i<visitorCount;i++) visitors.push(Characters.addCouple(Characters.GA
 
 /* ---------- input ---------- */
 const isCoarse = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth <= 840;
-if(isCoarse) root.classList.add('coarse');
+root.classList.toggle('coarse',isCoarse);
 const keys={};
 const joy={x:0,y:0};
 const cam={yaw:0,pitch:.3,dist:4.4,tx:0,ty:1.3,tz:8.8,yawGoal:null};
-const OVERLAYS=['intro','invite','lightbox','sheet','wishbox','photo'];
+let sitTime = 0;
+const OVERLAYS=['intro','invite','lightbox','sheet','wishbox','rsvpbox','photo','sharebox'];
 function anyOverlay(){ return OVERLAYS.some(id=>!$(id).hidden); }
 on(window,'keydown',e=>{
   const tg=e.target.tagName;
   if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA') return;
-  if(e.key==='Escape'){ closeAll(); return; }
-  if(anyOverlay()) return;
+  if(e.key==='Escape'){ setMenu(false); closeAll(); return; }
+  if(anyOverlay() || (e.key === ' ' && e.target.closest?.('button'))) return;
   keys[e.key.toLowerCase()]=true;
   if(e.key==='f'||e.key==='F'){ doAction(); }
   if(e.key==='g'||e.key==='G'){ toggleDance(); }
   if(e.key==='p'||e.key==='P'){ setLook(!painted); }
   if(e.key==='t'||e.key==='T'){ nextTime(); }
   if(e.key==='m'||e.key==='M'){ setMusic(!music.on); }
-  if(e.key==='k'||e.key==='K'){ setDebug(Characters.toggleDebug()); }
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
 });
 on(window,'keyup',e=>{ keys[e.key.toLowerCase()]=false; });
@@ -952,7 +1452,7 @@ const joyEl=$('joy'), knob=$('knob');
 let joyId=null;
 function joyMove(e){
   const r=joyEl.getBoundingClientRect(); let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
-  const R=46, l=Math.hypot(dx,dy); if(l>R){ dx*=R/l; dy*=R/l; }
+  const R=Math.max(1,(r.width-knob.offsetWidth)/2), l=Math.hypot(dx,dy); if(l>R){ dx*=R/l; dy*=R/l; }
   knob.style.transform=`translate(${dx}px,${dy}px)`; joy.x=dx/R; joy.y=-dy/R;
 }
 joyEl.addEventListener('pointerdown',e=>{ joyId=e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); e.preventDefault(); });
@@ -977,16 +1477,18 @@ function toggleDance(){
   partner.mode=(on&&near)?'dance':'walk'; partner.tx=partner.x; partner.tz=partner.z;
 }
 function sit(){
-  if(solo()){ player.mode='sit'; player.x=BENCH_X; player.z=0; player.heading=Math.PI/2; cam.yawGoal=-Math.PI/2; cam.pitch=.22; return; }
+  sitTime = 0;
+  if(solo()){ player.mode='sit'; player.x=BENCH_X; player.z=0; player.heading=Math.PI/2; cam.yawGoal=-Math.PI/2; cam.pitch=.10; return; }
   player.mode='sit'; partner.mode='sit';
   /* facing the screen (+x) your left is -z, so the partner sits there */
   player.x=partner.tx=BENCH_X; player.z=.27; partner.x=BENCH_X; partner.z=partner.tz=-.27;
   /* sitting close and holding hands: your left hand, their right */
   player.hold={with:partner, side:'left'}; partner.hold={with:player, side:'right'};
   player.heading=partner.heading=Math.PI/2;
-  cam.yawGoal=-Math.PI/2; cam.pitch=.22;
+  cam.yawGoal=-Math.PI/2; cam.pitch=.10;
 }
 function stand(){
+  sitTime = 0;
   player.mode='walk'; partner.mode='walk';
   player.hold=null; partner.hold=null;
   player.x=BENCH_X-.75; partner.x=partner.tx=BENCH_X-.75; partner.tz=partner.z;
@@ -1007,16 +1509,44 @@ function endPose(){ posing=null; player.hold=null; partner.hold=null; }
 
 /* ---------- overlays ---------- */
 const introEl=$('intro'), inviteEl=$('invite'), lbEl=$('lightbox'), sheetEl=$('sheet');
-const wishEl=$('wishbox'), photoEl=$('photo');
+const wishEl=$('wishbox'), rsvpEl=$('rsvpbox'), photoEl=$('photo'), shareEl=$('sharebox');
+const rsvpBtn=$('b-rsvp');
+const canRsvp = () => Boolean(cfg.replyBoard && cfg.replyKey);
+function savedRsvp(){
+  if (!cfg.replyBoard) return null;
+  try { return JSON.parse(localStorage.getItem('museum-guest-rsvp-' + cfg.replyBoard) || 'null'); } catch { return null; }
+}
+function updateRsvpBtn(){ if (rsvpBtn) rsvpBtn.hidden = !canRsvp(); }
+function detachSharedBoardsIfRemixed(){
+  if (isShared && !draft && (cfg.replyBoard || cfg.replyKey || cfg.wishBoardId)) {
+    cfg.replyBoard = null;
+    cfg.replyKey = null;
+    cfg.wishBoardId = null;
+    updateRsvpBtn();
+  }
+}
 function titleHTML(){
   if(cfg.theme==='wedding') return `${esc(cfg.name1)}<em>&amp;</em>${esc(cfg.name2)}`;
   return esc(titleOf());
 }
 function cardHTML(mode){
-  const c=countdown(cfg.date), th=T(), sub=subOf();
+  const c=countdown(cfg.date), th=T(), sub=subOf(), showRsvp=canRsvp(), prevRsvp=showRsvp?savedRsvp():null;
+  const rsvpBtnHtml = showRsvp
+    ? `<button class="pbtn rsvp-cta" id="open-rsvp" type="button">${prevRsvp ? `RSVP: ${prevRsvp.attending ? 'Attending' : 'Declined'} (Update)` : 'RSVP now'}</button>`
+    : '';
   const actions = mode==='intro'
-    ? `<button class="pbtn" id="enter" type="button">Enter the museum</button>${shared?'':`<button class="tbtn" data-edit type="button">${esc(th.edit)}</button>`}`
-    : `<button class="pbtn" id="copy" type="button">Copy details</button><button class="tbtn" data-close type="button">Back to the museum</button>`;
+    ? `<button class="pbtn" id="enter" type="button">Enter museum</button>
+       ${rsvpBtnHtml}
+       <div class="secondary-actions">
+         <button class="tbtn" id="copy" type="button">Copy details</button>
+         ${shared ? '' : '<button class="tbtn" data-edit type="button">Personalize</button>'}
+       </div>`
+    : `${rsvpBtnHtml}
+       <button class="${showRsvp ? 'tbtn' : 'pbtn'}" id="copy" type="button">Copy invitation details</button>
+       <div class="secondary-actions">
+         ${shared ? '' : '<button class="tbtn" data-edit type="button">Personalize</button>'}
+         <button class="tbtn" data-close type="button">Back to museum</button>
+       </div>`;
   return `<div class="card" role="dialog" aria-label="${esc(th.aria)}">
     <p class="host">${esc(cfg.host)}</p>
     <h1>${titleHTML()}</h1>
@@ -1039,6 +1569,7 @@ function inviteText(){ return [cfg.host, titleOf(), subOf(), cfg.line, `${fmtDat
 on(document,'click',e=>{
   const t=e.target.closest('button'); if(!t) return;
   if(t.id==='enter'){ introEl.hidden=true; canvas.focus(); }
+  else if(t.id==='open-rsvp'){ closeAll(); openRsvp(); }
   else if(t.hasAttribute('data-edit')){ introEl.hidden=true; openSheet(); }
   else if(t.hasAttribute('data-close')){ closeAll(); }
   else if(t.id==='copy'){
@@ -1050,15 +1581,207 @@ introEl.addEventListener('click',e=>{ if(e.target===introEl){ introEl.hidden=tru
 inviteEl.addEventListener('click',e=>{ if(e.target===inviteEl) closeAll(); });
 lbEl.addEventListener('click',e=>{ if(e.target===lbEl) closeAll(); });
 wishEl.addEventListener('click',e=>{ if(e.target===wishEl) closeAll(); });
+rsvpEl.addEventListener('click',e=>{ if(e.target===rsvpEl) closeAll(); });
 photoEl.addEventListener('click',e=>{ if(e.target===photoEl) closeAll(); });
+shareEl.addEventListener('click',e=>{ if(e.target===shareEl) closeAll(); });
 function closeAll(){ OVERLAYS.forEach(id=>{ $(id).hidden=true; }); canvas.focus(); }
 $('b-invite').addEventListener('click',openInvite);
+if (rsvpBtn) rsvpBtn.addEventListener('click',openRsvp);
 $('b-back').addEventListener('click',()=>{ if(onExit) onExit(); });
+
+/* ---------- RSVP modal ---------- */
+let rsvpChoice = true;
+let rsvpState = { busy: false, error: '', done: false };
+function renderRsvpModal(nameValue = '') {
+  const prev = savedRsvp();
+  if (rsvpState.done) {
+    rsvpEl.innerHTML = `<div class="card wish" role="dialog" aria-label="RSVP confirmation">
+      <p class="host">${esc(T().label)} RSVP</p>
+      <h2 class="wtitle">Thank you</h2>
+      <p class="line" style="text-align:center;margin-bottom:14px;">Your RSVP (<strong>${rsvpChoice ? 'Attending' : 'Unable to attend'}</strong>) for <strong>${esc(nameValue)}</strong> has been sent.</p>
+      <div class="actions">
+        <button class="pbtn" type="button" data-close>Back to museum</button>
+        <button class="tbtn" type="button" id="rsvp-change">Update my response</button>
+      </div>
+    </div>`;
+    return;
+  }
+  rsvpEl.innerHTML = `<div class="card wish" role="dialog" aria-label="RSVP to ${esc(titleOf())}">
+    <p class="host">${esc(T().label)} RSVP</p>
+    <h2 class="wtitle" style="font-size:40px;margin:4px 0 6px;">Kindly Reply</h2>
+    <p class="line" style="text-align:center;margin:0 0 12px;">${esc(titleOf())}${cfg.date ? ' · ' + esc(fmtDate(cfg.date)) : ''}</p>
+    ${cfg.rsvp ? `<p class="rsvp" style="text-align:center;margin:0 0 14px;">${esc(cfg.rsvp)}</p>` : ''}
+    ${prev ? `<p class="rsvp-saved">Saved reply: <strong>${prev.attending ? 'Attending' : 'Declined'}</strong> (${esc(prev.name)})</p>` : ''}
+    <form id="rsvp-form">
+      <div class="f"><label for="rsvp-name">Your Name</label><input id="rsvp-name" required maxlength="80" value="${esc(nameValue)}" placeholder="e.g. Meera Nair" autocomplete="name"></div>
+      <div class="f">
+        <span class="rsvp-label">Will you attend?</span>
+        <div class="rsvp-choices" role="group" aria-label="Attendance">
+          <button type="button" class="rsvp-opt${rsvpChoice ? ' active' : ''}" data-attend="yes" aria-pressed="${rsvpChoice}">✓ Attending</button>
+          <button type="button" class="rsvp-opt${!rsvpChoice ? ' active' : ''}" data-attend="no" aria-pressed="${!rsvpChoice}">Can’t make it</button>
+        </div>
+      </div>
+      ${rsvpState.error ? `<p class="warn" role="alert">${esc(rsvpState.error)}</p>` : ''}
+      <div class="actions" style="margin-top:16px;">
+        <button class="pbtn" id="rsvp-submit" type="submit" ${rsvpState.busy ? 'disabled' : ''}>${rsvpState.busy ? 'Sending RSVP…' : (prev ? 'Update RSVP' : 'Send RSVP')}</button>
+        <button class="tbtn" type="button" data-close>Back to museum</button>
+      </div>
+    </form>
+  </div>`;
+}
+function openRsvp() {
+  if (!canRsvp()) return;
+  const prev = savedRsvp();
+  rsvpChoice = prev ? Boolean(prev.attending) : true;
+  rsvpState = { busy: false, error: '', done: false };
+  renderRsvpModal(prev ? prev.name : '');
+  rsvpEl.hidden = false;
+  setTimeout(() => { const n = $('rsvp-name'); if (n && !isCoarse) n.focus(); }, 60);
+}
+rsvpEl.addEventListener('click', e => {
+  const opt = e.target.closest('[data-attend]');
+  if (opt) {
+    rsvpChoice = opt.dataset.attend === 'yes';
+    rsvpEl.querySelectorAll('[data-attend]').forEach(btn => {
+      const on = btn.dataset.attend === (rsvpChoice ? 'yes' : 'no');
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    return;
+  }
+  if (e.target.closest('#rsvp-change')) {
+    const prev = savedRsvp();
+    rsvpChoice = prev ? Boolean(prev.attending) : true;
+    rsvpState = { busy: false, error: '', done: false };
+    renderRsvpModal(prev ? prev.name : '');
+  }
+});
+rsvpEl.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (rsvpState.busy) return;
+  const name = ($('rsvp-name')?.value || '').trim();
+  if (!name) return;
+  rsvpState = { busy: true, error: '', done: false };
+  renderRsvpModal(name);
+  try {
+    await reply(cfg, name, rsvpChoice);
+    try {
+      localStorage.setItem('museum-guest-rsvp-' + cfg.replyBoard, JSON.stringify({ name, attending: rsvpChoice, time: Date.now() }));
+    } catch (_) {}
+    if (disposed) return;
+    rsvpState = { busy: false, error: '', done: true };
+    chime();
+    renderRsvpModal(name);
+    if (!introEl.hidden) renderIntro();
+    if (!inviteEl.hidden) inviteEl.innerHTML = cardHTML('invite');
+  } catch (err) {
+    if (disposed) return;
+    rsvpState = {
+      busy: false,
+      error: err instanceof TypeError ? 'Check your connection and try again.' : (err?.message || 'Unable to save your RSVP. Please try again.'),
+      done: false
+    };
+    renderRsvpModal(name);
+  }
+});
+
+let lastInvitation = null;
+let preparingShare = false;
+async function openShare(){
+  if (preparingShare) return;
+  preparingShare = true;
+  shareEl.innerHTML = `<div class="card" role="dialog" aria-label="Preparing invitation">
+    <p class="host">Preparing your invitation</p>
+    <p class="line">Saving your museum and wall photos…</p>
+  </div>`;
+  shareEl.hidden = false;
+  let currentUrl;
+  try {
+    await Promise.all(pendingPhotos.values());
+    await ensureWishBoard();
+    const state = JSON.stringify(cfg);
+    if (lastInvitation?.state !== state) {
+      lastInvitation = { state, url: await generateMuseumShareUrl(cfg) };
+    }
+    currentUrl = lastInvitation.url;
+  } catch (error) {
+    shareEl.innerHTML = `<div class="card" role="alert">
+      <p class="host">Could not create your invitation</p>
+      <p class="line">${esc(error instanceof TypeError ? 'Check your connection and try again.' : error.message)}</p>
+      <div class="actions"><button class="pbtn" id="sh-retry" type="button">Try again</button>
+      <button class="tbtn" data-close type="button">Back to the museum</button></div>
+    </div>`;
+    $('sh-retry').addEventListener('click', openShare);
+    return;
+  } finally {
+    preparingShare = false;
+  }
+  if (disposed || shareEl.hidden) return;
+  const title = titleOf();
+  const shareText = `Step inside the 3D Celebration Museum of ${title}! 🥂✨`;
+
+  shareEl.innerHTML = `<div class="card" role="dialog" aria-label="Share this 3D Museum" style="max-width: 440px;">
+    <p class="host">${esc(T().label)} Celebration</p>
+    <h1 style="font-size: 38px; margin: 12px 0 8px;">${titleHTML()}</h1>
+    <p class="line" style="font-size: 14px; margin-bottom: 14px;">Invite friends &amp; family to walk through this 3D museum</p>
+    <div class="rule"><i></i></div>
+
+    <p class="share-link">${esc(currentUrl)}</p>
+    <div class="actions">
+      <button class="pbtn" id="sh-copy" type="button">Copy invitation link</button>
+      <button class="pbtn" id="sh-wa" type="button">Share on WhatsApp</button>
+      ${navigator.share ? '<button class="pbtn" id="sh-native" type="button">More sharing options</button>' : ''}
+      <button class="tbtn" data-close type="button">Back to museum</button>
+    </div>
+  </div>`;
+
+  shareEl.hidden = false;
+
+  const copyBtn = $('sh-copy');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', () => {
+      try {
+        navigator.clipboard.writeText(currentUrl).then(() => {
+          copyBtn.textContent = 'Link copied';
+          setTimeout(() => { if ($('sh-copy')) $('sh-copy').textContent = 'Copy invitation link'; }, 2200);
+        }).catch(() => {
+          prompt('Copy this link:', currentUrl);
+        });
+      } catch (_) {
+        prompt('Copy this link:', currentUrl);
+      }
+    });
+  }
+
+  const waBtn = $('sh-wa');
+  if (waBtn) {
+    waBtn.addEventListener('click', () => {
+      const waText = `${shareText}\n${currentUrl}`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`, '_blank');
+    });
+  }
+
+  const nativeBtn = $('sh-native');
+  if (nativeBtn) {
+    nativeBtn.addEventListener('click', async () => {
+      try {
+        await navigator.share({
+          title: `${title} - 3D Museum`,
+          text: shareText,
+          url: currentUrl
+        });
+      } catch (_) {}
+    });
+  }
+}
+if (shared) $('b-share').hidden = true;
+else $('b-share').addEventListener('click', openShare);
+
 /* phone menu: the top buttons fold into one Menu button on narrow screens */
 const menuBtn=$('b-menu'), menuEl=$('hud-btns');
 function setMenu(open){ menuEl.classList.toggle('open',open); menuBtn.setAttribute('aria-expanded',String(open)); menuBtn.textContent=open?'Close':'Menu'; }
 menuBtn.addEventListener('click',()=>setMenu(!menuEl.classList.contains('open')));
-menuEl.addEventListener('click',e=>{ if(e.target.closest('#b-invite,#b-edit,#b-back')) setMenu(false); });
+menuEl.addEventListener('click',e=>{ if(e.target.closest('#b-invite,#b-rsvp,#b-edit,#b-back,#b-share')) setMenu(false); });
 canvas.addEventListener('pointerdown',()=>setMenu(false));
 if(shared) $('b-edit').hidden=true; else $('b-edit').addEventListener('click',openSheet);
 
@@ -1077,33 +1800,101 @@ $('lb-next').addEventListener('click',()=>openLightbox(lbIndex+1));
 $('lb-close').addEventListener('click',closeAll);
 
 /* wishes */
-function openWish(){
-  wishEl.innerHTML=`<form class="card wish" id="wish-form" aria-label="Write a wish">
-    <p class="host">${esc(T().board)}</p>
-    <h2 class="wtitle">Write a wish</h2>
-    <div class="f"><label for="w-name">Your name</label><input id="w-name" maxlength="30" required autocomplete="name"></div>
-    <div class="f"><label for="w-text">Your wish</label><textarea id="w-text" maxlength="160" rows="4" required></textarea></div>
-    <p class="note">${shared?'Your wish goes on the board for everyone with this link.':'Wishes are saved in this browser and appear on the board.'}</p>
-    <div class="actions"><button class="pbtn" type="submit">Add to the board</button><button class="tbtn" type="button" data-close>Back to the museum</button></div>
-  </form>`;
-  wishEl.hidden=false;
-  setTimeout(()=>{ const n=$('w-name'); if(n && !isCoarse) n.focus(); },50);
+function renderWishesModal(submitting = false) {
+  const realWishes = allWishes().filter(w => !w.example);
+  const displayList = realWishes.length > 0 ? realWishes : wishes;
+  const countText = realWishes.length > 0
+    ? `✨ ${realWishes.length} Wish${realWishes.length > 1 ? 'es' : ''} Received from Guests`
+    : '✨ Leave the first heartfelt wish for the celebration';
+
+  const wishesHtml = displayList.map(w => {
+    const timeStr = w.time ? new Date(w.time).toLocaleDateString(undefined, { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+    return `<div class="wish-item">
+      <div class="wish-author">
+        <span>${esc(w.name)}${w.example ? ' <span style="font-weight:400; font-size:11px; opacity:0.7;">(example)</span>' : ''}</span>
+        ${timeStr ? `<span class="wish-date">${timeStr}</span>` : ''}
+      </div>
+      <p class="wish-text">“${esc(w.text)}”</p>
+    </div>`;
+  }).join('');
+
+  wishEl.innerHTML = `<div class="card wish" style="max-width: 500px; text-align: left; position: relative;">
+    <p class="host" style="text-align: center; margin-bottom: 2px;">${esc(T().board)}</p>
+    <h2 class="wtitle" style="text-align: center; margin: 4px 0 12px; font-size: 38px;">Guest Wishes</h2>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+      <span style="font-size:13px; color:var(--gold); font-weight:600;">${countText}</span>
+      <button class="tbtn" id="wb-download" type="button">Download guestbook</button>
+    </div>
+
+    <form id="wish-form">
+      <div class="f"><label for="w-name">Your Name</label><input id="w-name" maxlength="30" required placeholder="e.g. Auntie Sarah, Rahul, Alex" autocomplete="name"></div>
+      <div class="f"><label for="w-text">Your Wish</label><textarea id="w-text" maxlength="${shared ? 160 : 180}" rows="3" required placeholder="Write a warm note for everyone to see..."></textarea></div>
+      <p class="note" style="margin: 4px 0 10px; font-size: 12px; color: var(--muted);">Wishes are saved to the cloud and visible on the board to all visitors.</p>
+      <div style="display:flex; gap:10px;">
+        <button class="pbtn" id="w-submit" type="submit" style="flex:1;" ${submitting ? 'disabled' : ''}>${submitting ? 'Sending...' : '💌 Add Wish to the Board'}</button>
+      </div>
+    </form>
+
+    <div style="margin-top:18px; border-top:1px solid rgba(168,132,63,0.25); padding-top:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-size:12px; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); font-weight:600;">Live Wishes on Board</span>
+        <button class="tbtn" id="wb-download-csv" type="button">Export CSV</button>
+      </div>
+      <div class="wishes-list" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;">
+        ${wishesHtml}
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top:14px;">
+      <button class="tbtn" type="button" data-close style="align-self:center;">Back to the museum</button>
+    </div>
+  </div>`;
 }
-wishEl.addEventListener('submit',async e=>{
+
+function openWish(){
+  if (!shared) fetchCloudWishes();
+  renderWishesModal();
+  wishEl.hidden = false;
+  setTimeout(() => { const n = $('w-name'); if (n && !isCoarse) n.focus(); }, 60);
+}
+wishEl.addEventListener('submit', async e => {
   e.preventDefault();
-  const name=$('w-name').value.trim(), text=$('w-text').value.trim();
-  if(!name||!text) return;
-  if(shared){
-    const btn=wishEl.querySelector('.pbtn'), note=wishEl.querySelector('.note');
-    if(btn.disabled) return;
-    btn.disabled=true; btn.textContent='Sending…';
-    try{ await sendWish(shared.id,shared.key,{name,text}); }
-    catch(err){ btn.disabled=false; btn.textContent='Add to the board'; note.textContent=err.kind==='offline'?explain(err):'Your wish could not be added. Please try again in a little while.'; return; }
-    guestWishes.unshift({name,text}); drawWishes(); closeAll(); chime(); return;
+  const nameEl = $('w-name'), textEl = $('w-text'), submitBtn = $('w-submit');
+  if (!nameEl || !textEl || !submitBtn || submitBtn.disabled) return;
+  const name = nameEl.value.trim(), text = textEl.value.trim();
+  if (!name || !text) return;
+  if (submitBtn) { submitBtn.textContent = 'Saving wish...'; submitBtn.disabled = true; }
+  if (shared) {
+    try {
+      await sendWish(shared.id, shared.key, {name, text});
+    } catch (err) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Add Wish to the Board';
+      wishEl.querySelector('.note').textContent = err.kind === 'offline' ? explain(err) : 'Your wish could not be added. Please try again later.';
+      return;
+    }
+    if (disposed) return;
+    guestWishes.unshift({name, text});
+    drawWishes();
+    chime();
+  } else {
+    await saveWish(name, text);
   }
-  wishes=wishes.filter(w=>!w.example); wishes.unshift({name,text});
-  try{ localStorage.setItem(WISH_STORE, JSON.stringify(wishes.slice(0,30))); }catch(_){}
-  drawWishes(); closeAll(); chime();
+  renderWishesModal();
+  setTimeout(() => {
+    const btn = $('w-submit');
+    if (btn) { btn.textContent = '✓ Wish Added to the Board!'; setTimeout(() => { if (btn) btn.textContent = '💌 Add Wish to the Board'; }, 2000); }
+  }, 100);
+});
+wishEl.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.id === 'wb-download') {
+    downloadWishes('txt');
+  } else if (t.id === 'wb-download-csv') {
+    downloadWishes('csv');
+  }
 });
 
 /* photo booth result */
@@ -1142,13 +1933,13 @@ function peopleFields(){
 /* sharing: guests open a copy of the museum as it is now, photos included */
 let shareNote='', sharing=false;
 function shareHTML(){
-  if(!sharingReady()) return '';
-  const last=madeLinks('museum')[0];
+  if(initialConfig || !sharingReady()) return '';
+  const last=museumLinks()[0];
   return `<fieldset><legend>Share your museum</legend>
     <p class="sh-sub" style="margin:0">Guests with the link see your names, date and photos, and can leave wishes on the board. After you change something, make a new link.</p>
     <div class="pr-btns"><button class="pbtn" id="sh-link" type="button"${sharing?' disabled':''}>${sharing?'Making your link…':last?'Make a new link':'Make a link'}</button></div>
     ${last?`<div class="f"><label for="sh-url">Your latest link</label><input id="sh-url" readonly value="${esc(linkFor(last))}"></div>
-    <div class="pr-btns"><button class="mini" id="sh-copy" type="button">Copy link</button>${navigator.share?'<button class="mini" id="sh-send" type="button">Share</button>':''}<button class="mini" id="sh-del" type="button">Delete this link</button></div>`:''}
+    <div class="pr-btns"><button class="mini" id="sh-copy-link" type="button">Copy link</button>${navigator.share?'<button class="mini" id="sh-send" type="button">Share</button>':''}<button class="mini" id="sh-del" type="button">Delete this link</button></div>`:''}
     <p class="sh-sub" id="sh-note" role="status" style="margin:0">${esc(shareNote)}</p>
   </fieldset>`;
 }
@@ -1156,19 +1947,20 @@ function sayShare(t){ shareNote=t; const el=$('sh-note'); if(el) el.textContent=
 async function makeMuseumLink(){
   if(sharing) return; sharing=true; shareNote='Getting your photos ready…'; renderSheet();
   try{
+    await Promise.all(pendingPhotos.values());
     const photos=[];
     for(const p of cfg.photos) photos.push(p.src?await shrinkPhoto(p.src):null);
     const data=Object.assign({},cfg,{captions:cfg.photos.map(p=>p.caption)}); delete data.photos;
-    const entry=await shareOnline({kind:'museum', title:titleOf(), data, photos, onProgress:(a,b)=>sayShare(`Uploading… ${Math.round(a/b*100)}%`)});
+    const entry=await shareOnline({kind:'museum', draftId:draft?.id, title:titleOf(), data, photos, onProgress:(a,b)=>sayShare(`Uploading… ${Math.round(a/b*100)}%`)});
     let copied=false; try{ await navigator.clipboard.writeText(linkFor(entry)); copied=true; }catch(_){}
     shareNote=copied?'Link copied. Send it to your guests.':'Your link is ready. Copy it and send it to your guests.';
   }catch(err){ shareNote=explain(err); }
   sharing=false; if(!disposed) renderSheet();
 }
 async function shareClick(t){
-  const last=madeLinks('museum')[0];
+  const last=museumLinks()[0];
   if(t.id==='sh-link') makeMuseumLink();
-  else if(t.id==='sh-copy') navigator.clipboard.writeText(linkFor(last)).then(()=>sayShare('Link copied.'),()=>{ $('sh-url').select(); sayShare('Copy the selected link.'); });
+  else if(t.id==='sh-copy-link') navigator.clipboard.writeText(linkFor(last)).then(()=>sayShare('Link copied.'),()=>{ $('sh-url').select(); sayShare('Copy the selected link.'); });
   else if(t.id==='sh-send') navigator.share({title:titleOf(), text:'You are invited to our museum.', url:linkFor(last)}).catch(()=>{});
   else if(t.id==='sh-del'){
     if(!t.dataset.sure){ t.dataset.sure='1'; t.textContent='Delete for good?'; return; }
@@ -1181,7 +1973,7 @@ function renderSheet(){
   const th=T();
   sheetEl.innerHTML=`
   <div class="sh-head"><h2>Personalize</h2><button class="gbtn" id="sh-done" type="button">Done</button></div>
-  <p class="sh-sub">The museum opens with an example. Change anything below and it updates as you type. Changes are saved in this browser.</p>
+  <p class="sh-sub">Changes appear as you type and are saved on this device.</p>
   <fieldset><legend>Celebration</legend>
     <div class="f"><label for="f-theme">What are you celebrating?</label><select id="f-theme">
       ${Object.entries(THEMES).map(([k,v])=>`<option value="${k}"${cfg.theme===k?' selected':''}>${esc(v.label)}</option>`).join('')}
@@ -1211,20 +2003,34 @@ function renderSheet(){
       </div></div>`).join('')}
   </fieldset>
   ${shareHTML()}
+  <fieldset><legend>Guestbook &amp; Wishes</legend>
+    <p class="sh-sub" style="margin:0 0 10px;">Visitors can walk up to the board and write wishes. Everyone with the link can see them.</p>
+    <div style="background:rgba(0,0,0,0.04); border:1px solid rgba(168,132,63,0.3); border-radius:8px; padding:12px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span style="font-size:14px; font-weight:600; color:var(--gold);">💌 ${allWishes().filter(w=>!w.example).length} Wishes Received</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="pbtn" id="sh-dl-wishes-txt" type="button">Download guestbook (.txt)</button>
+        <button class="gbtn" id="sh-dl-wishes-csv" type="button">Download CSV</button>
+      </div>
+    </div>
+  </fieldset>
   <fieldset><legend>Visitors</legend>
     <label class="chk"><input type="checkbox" id="f-hold" ${visitors.some(v=>v.holdHands)?'checked':''}> Visitor couples hold hands</label>
-    <label class="chk"><input type="checkbox" id="f-debug" ${debugShown?'checked':''}> Show route and character states (K)</label>
     <button class="mini" type="button" id="f-clearwish" style="justify-self:start">Clear the wishes board</button>
   </fieldset>
-  <div class="sh-foot"><button class="mini" id="sh-reset" type="button">Reset to the example</button><button class="pbtn" id="sh-done2" type="button">Back to the museum</button></div>`;
+  <div class="sh-foot"><button class="mini" id="sh-reset" type="button">Reset</button><button class="pbtn" id="sh-share-now" type="button">Get invitation link</button><button class="pbtn" id="sh-done2" type="button">Back to museum</button></div>`;
   cfg.photos.forEach((p,i)=>{
     const th=$('th-'+i);
-    th.style.backgroundImage=`url("${ready(i)?imgs[i].src:frames[i].pc.toDataURL('image/jpeg',.7)}")`;
+    if (!th) return;
+    const bg = p.src || (ready(i) ? imgs[i].src : frames[i].pc.toDataURL('image/jpeg',.7));
+    th.style.backgroundImage=`url("${bg}")`;
   });
 }
 function openSheet(){ renderSheet(); sheetEl.hidden=false; sheetEl.scrollTop=0; }
 function switchTheme(k){
   if(!THEMES[k] || k===cfg.theme) return;
+  detachSharedBoardsIfRemixed();
   const th=THEMES[k];
   cfg.theme=k; cfg.host=th.host;
   if(k==='baby' && cfg.style1===cfg.style2) cfg.style2=opp(cfg.style1); cfg.line=th.line; cfg.message=th.message; cfg.rsvp=th.rsvp;
@@ -1232,48 +2038,102 @@ function switchTheme(k){
   applyAccent(); buildTheme(); applyCfg(); save(); renderSheet();
 }
 let applyTimer=null;
-let debugShown=false;
-function setDebug(on){ debugShown=on; const el=$('f-debug'); if(el) el.checked=on; }
 sheetEl.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='f-theme'){ switchTheme(t.value); return; }
   if(t.id==='f-hold'){ visitors.forEach(v=>{ v.holdHands=t.checked; }); return; }
-  if(t.id==='f-debug'){ setDebug(Characters.toggleDebug(t.checked)); return; }
   if(t.dataset.k){
+    detachSharedBoardsIfRemixed();
     cfg[t.dataset.k]=t.value;
     if(t.dataset.k==='style1' && cfg.theme==='baby'){ cfg.style2=opp(cfg.style1); applyCfg(); save(); renderSheet(); return; }
     if(t.tagName==='SELECT'){ applyCfg(); save(); return; }
   }
-  else if(t.dataset.cap!==undefined){ cfg.photos[+t.dataset.cap].caption=t.value; }
+  else if(t.dataset.cap!==undefined){ detachSharedBoardsIfRemixed(); cfg.photos[+t.dataset.cap].caption=t.value; }
   else return;
   clearTimeout(applyTimer); applyTimer=setTimeout(()=>{ if(t.dataset.k==='age') buildTheme(); applyCfg(); save(); },220);
 });
-sheetEl.addEventListener('change',e=>{
-  const t=e.target; if(t.dataset.file===undefined||!t.files||!t.files[0]) return;
-  const i=+t.dataset.file, fr=new FileReader();
-  fr.onload=()=>{
-    const im=new Image();
-    im.onload=()=>{
-      const M=1100, s=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));
-      const c=cv(Math.round(im.naturalWidth*s),Math.round(im.naturalHeight*s)); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-      cfg.photos[i].src=c.toDataURL('image/jpeg',.82);
-      const ni=new Image(); ni.onload=()=>{ imgs[i]=ni; drawFrame(i); save(); renderSheet(); }; ni.src=cfg.photos[i].src;
-    };
-    im.src=fr.result;
-  };
-  fr.readAsDataURL(t.files[0]);
+const pendingPhotos = new Map();
+sheetEl.addEventListener('change', e => {
+  const input = e.target;
+  if (input.dataset.file === undefined || !input.files?.[0]) return;
+  const i = Number(input.dataset.file);
+  const src = URL.createObjectURL(input.files[0]);
+  const image = new Image();
+  image.src = src;
+  const task = image.decode().then(() => {
+    if (disposed || pendingPhotos.get(i) !== task) return;
+    const scale = Math.min(1, 800 / Math.max(image.naturalWidth, image.naturalHeight));
+    const resized = cv(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
+    resized.getContext('2d').drawImage(image, 0, 0, resized.width, resized.height);
+    detachSharedBoardsIfRemixed();
+    cfg.photos[i].src = resized.toDataURL('image/jpeg', 0.85);
+    const preview = new Image();
+    preview.src = cfg.photos[i].src;
+    return preview.decode().then(() => {
+      if (disposed || pendingPhotos.get(i) !== task) return;
+      imgs[i] = preview;
+      drawFrame(i);
+      drawLabel(i);
+      drawScreen(clock);
+      save();
+      if (!sheetEl.hidden) renderSheet();
+    });
+  }).finally(() => {
+    URL.revokeObjectURL(src);
+    if (pendingPhotos.get(i) === task) pendingPhotos.delete(i);
+  });
+  pendingPhotos.set(i, task);
+  task.catch(() => alert('Could not process this photo. Please select a JPG or PNG image.'));
 });
-sheetEl.addEventListener('click',e=>{
-  const t=e.target.closest('button'); if(!t) return;
-  if(t.id==='sh-done'||t.id==='sh-done2'){ closeAll(); }
-  else if(['sh-link','sh-copy','sh-send','sh-del'].includes(t.id)) shareClick(t);
-  else if(t.id==='sh-reset'){ cfg=clone(DEFAULT); imgs.fill(null); save(); applyAccent(); buildTheme(); applyCfg(); renderSheet(); }
-  else if(t.id==='f-clearwish'){ wishes=EXAMPLE_WISHES.slice(); try{ localStorage.removeItem(WISH_STORE); }catch(_){} drawWishes(); t.textContent='Wishes cleared'; }
-  else if(t.dataset.rm!==undefined){ const i=+t.dataset.rm; cfg.photos[i].src=null; imgs[i]=null; drawFrame(i); save(); renderSheet(); }
+sheetEl.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'sh-done' || t.id === 'sh-done2') { closeAll(); }
+  else if (['sh-link','sh-copy-link','sh-send','sh-del'].includes(t.id)) shareClick(t);
+  else if (t.id === 'sh-share-now') { closeAll(); openShare(); }
+  else if (t.id === 'sh-reset') {
+    pendingPhotos.clear();
+    cfg = clone(DEFAULT);
+    if (draft) {
+      cfg.replyBoard = replyBoardForDraft;
+      cfg.replyKey = draft.publicKey;
+    }
+    imgs.fill(null);
+    save();
+    applyAccent();
+    buildTheme();
+    applyCfg();
+    renderSheet();
+    drawScreen(clock);
+  }
+  else if (t.id === 'sh-dl-wishes-txt') {
+    downloadWishes('txt');
+  }
+  else if (t.id === 'sh-dl-wishes-csv') {
+    downloadWishes('csv');
+  }
+  else if (t.id === 'f-clearwish') {
+    wishes = EXAMPLE_WISHES.slice();
+    try { localStorage.removeItem(WISH_STORE); } catch (_) {}
+    drawWishes();
+    t.textContent = 'Wishes cleared';
+  }
+  else if (t.dataset.rm !== undefined) {
+    const i = +t.dataset.rm;
+    pendingPhotos.delete(i);
+    detachSharedBoardsIfRemixed();
+    cfg.photos[i].src = null;
+    imgs[i] = null;
+    drawFrame(i);
+    drawLabel(i);
+    drawScreen(clock);
+    save();
+    renderSheet();
+  }
 });
 
 /* ---------- apply config ---------- */
 function applyCfg(){
+  updateRsvpBtn();
   drawInvitation();
   drawWishes();
   for(let i=0;i<PHOTO_COUNT;i++){ drawFrame(i); drawLabel(i); }
@@ -1340,7 +2200,8 @@ function setLook(on){
   poolMeshes.forEach(p=>{ p.visible=!on; });
   rig.setEnabled(on);
   lookBtn.firstChild.textContent = on ? 'Painted ' : 'Original ';
-  timeBtn.hidden = !on || STAGE<4;
+  lookBtn.hidden = isShared || !canPaint;
+  timeBtn.hidden = isShared || !on || STAGE<4;
   timeBtn.firstChild.textContent = rig.name+' ';
   resize();
 }
@@ -1348,6 +2209,22 @@ function nextTime(){ if(!painted||STAGE<4) return; rig.next(); timeBtn.firstChil
 lookBtn.addEventListener('click',()=>setLook(!painted));
 timeBtn.addEventListener('click',nextTime);
 if(!canPaint){ lookBtn.disabled=true; lookBtn.title='The painted look needs WebGL 2 on this device'; }
+// Mobile keyboards resize the visible viewport without always resizing the layout viewport.
+const viewport = window.visualViewport;
+if (viewport) {
+  const fitPanels = () => {
+    if (viewport.scale !== 1) {
+      root.style.removeProperty('--panel-height');
+      root.style.removeProperty('--panel-top');
+      return;
+    }
+    root.style.setProperty('--panel-height', viewport.height + 'px');
+    root.style.setProperty('--panel-top', viewport.offsetTop + 'px');
+  };
+  on(viewport, 'resize', fitPanels);
+  on(viewport, 'scroll', fitPanels);
+  fitPanels();
+}
 on(window,'resize',resize);
 
 applyAccent();
@@ -1358,6 +2235,13 @@ if(document.fonts&&document.fonts.load){
   Promise.all(['400 40px "Pinyon Script"','400 40px Marcellus','500 20px Jost','600 20px Jost'].map(f=>document.fonts.load(f).catch(()=>{}))).then(()=>{ if(!disposed) applyCfg(); });
 }
 setLook(canPaint);
+
+// Encrypted invitations use only their own guestbook.
+if (!shared) {
+  if (cfg.wishBoardId) fetchCloudWishes();
+  else ensureWishBoard().then(() => fetchCloudWishes()).catch(() => {});
+  wishSyncTimer = setInterval(() => { if (!disposed) fetchCloudWishes(); }, 15000);
+}
 
 /* ---------- loop ---------- */
 const bubble=$('bubble');
@@ -1414,11 +2298,12 @@ function frame(now){
   // camera
   if(cam.yawGoal!==null){ cam.yaw=lerpAngle(cam.yaw,cam.yawGoal,1-Math.exp(-dt*4)); if(Math.abs(cam.yaw-cam.yawGoal)<.01) cam.yawGoal=null; }
   const seated=player.mode==='sit';
+  if(seated) sitTime+=dt; else sitTime=0;
   const pair=(seated||posing) && !solo();
-  const gx=pair?(player.x+partner.x)/2:player.x, gz=pair?(player.z+partner.z)/2:player.z, gy=seated?1.15:posing?1.25:1.35;
+  const gx=pair?(player.x+partner.x)/2:player.x, gz=pair?(player.z+partner.z)/2:player.z, gy=seated?1.6:posing?1.25:1.35;
   const kc=1-Math.exp(-dt*8);
   cam.tx=lerp(cam.tx,gx,kc); cam.ty=lerp(cam.ty,gy,kc); cam.tz=lerp(cam.tz,gz,kc);
-  const d=seated?3.4:posing?3.8:cam.dist;
+  const d=seated?3.6:posing?3.8:cam.dist;
   let px=cam.tx+Math.sin(cam.yaw)*Math.cos(cam.pitch)*d, py=cam.ty+Math.sin(cam.pitch)*d, pz=cam.tz+Math.cos(cam.yaw)*Math.cos(cam.pitch)*d;
   px=Math.max(-hx+.25,Math.min(hx-.25,px)); pz=Math.max(-hz+.25,Math.min(hz-.25,pz)); py=Math.min(H-.25,Math.max(.3,py));
   camera.position.set(px,py,pz); camera.lookAt(cam.tx,cam.ty,cam.tz);
@@ -1436,15 +2321,22 @@ function frame(now){
   scrAcc+=dt; if(scrAcc>.05){ scrAcc=0; drawScreen(clock); }
 
   // bubble
-  if(seated && !anyOverlay()){
+  if(seated && !anyOverlay() && sitTime < 3.2){
     tmp.set(player.x, player.height*.72+.5, player.z).project(camera);
     const hudBottom=root.querySelector('.hud-top').getBoundingClientRect().bottom+bubble.offsetHeight+8;
-    if(tmp.z<1){ bubble.hidden=false; bubble.style.left=((tmp.x+1)/2*innerWidth)+'px'; bubble.style.top=Math.max(hudBottom,(1-tmp.y)/2*innerHeight)+'px'; }
-    else bubble.hidden=true;
-  } else bubble.hidden=true;
+    if(tmp.z<1){
+      bubble.hidden=false;
+      bubble.style.left=((tmp.x+1)/2*innerWidth)+'px';
+      bubble.style.top=Math.max(hudBottom,(1-tmp.y)/2*innerHeight)+'px';
+      bubble.style.opacity = sitTime > 2.4 ? String(Math.max(0, (3.2 - sitTime) / 0.8)) : '1';
+    } else bubble.hidden=true;
+  } else {
+    bubble.hidden=true;
+    bubble.style.opacity='0';
+  }
   [player,partner].forEach((c,i)=>{
     const el=tagEls[i];
-    if(anyOverlay() || posing || (i===0 && !bubble.hidden) || (i===1 && solo())){ el.hidden=true; return; }
+    if(anyOverlay() || posing || seated || (i===0 && !bubble.hidden) || (i===1 && solo())){ el.hidden=true; return; }
     tmp.set(c.x, (c.state==='sit'?c.height*.72:c.height)+.25, c.z).project(camera);
     if(tmp.z>=1 || Math.abs(tmp.x)>1.1 || Math.abs(tmp.y)>1.1){ el.hidden=true; return; }
     el.hidden=false; el.style.left=((tmp.x+1)/2*innerWidth)+'px'; el.style.top=((1-tmp.y)/2*innerHeight)+'px';
@@ -1468,6 +2360,7 @@ rafId=requestAnimationFrame(frame);
 return function dispose(){
   disposed=true;
   cancelAnimationFrame(rafId);
+  if (wishSyncTimer) clearInterval(wishSyncTimer);
   offAll();
   try{ setMusic(false); }catch(_){}
   try{ if(music.ctx) music.ctx.close(); }catch(_){}

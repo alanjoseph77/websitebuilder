@@ -15,8 +15,11 @@ import { ELEMENT_CATEGORIES } from './data/elementTypes'
 import { generateCSSForElements, generateThemeCSS } from './utils/styleUtils'
 import { surpriseFromAddress, clearAddress } from './garden/surprise'
 import { sharedFromAddress } from './cloud/share'
+import SharedSiteViewer from './components/SharedSiteViewer'
+import { getSharedProjectFromUrl, getSharedMuseumFromUrl } from './utils/shareUtils'
 
 // 3D museum: its code only downloads when someone opens it
+const MuseumLibrary = lazy(() => import('./museum/MuseumLibrary'))
 const Museum = lazy(() => import('./museum/Museum'))
 // Night garden surprise walk: also downloads only when opened
 const Garden = lazy(() => import('./garden/Garden'))
@@ -404,19 +407,58 @@ export default function App() {
   const [selectedTemplate, setSelectedTemplate] = useState(null)
   const [forceLanding, setForceLanding] = useState(true)
   const [dbProjects, setDbProjects] = useState(null)
+  const [museumLibrary,setMuseumLibrary] = useState(false)
+  const [museumDraft,setMuseumDraft] = useState(null)
   const [showMuseum, setShowMuseum] = useState(false)
   // null, or the garden's props; a surprise link (#walk=...) opens it straight away
   const [garden, setGarden] = useState(surpriseFromAddress)
   // null, or a link to something shared online: #gift=... or #museum=...
   const [shared, setShared] = useState(sharedFromAddress)
+  const [sharedProject, setSharedProject] = useState(null)
+  const [sharedMuseum, setSharedMuseum] = useState(null)
+  const [museumError, setMuseumError] = useState(null)
+  const [loadingShare, setLoadingShare] = useState(true)
 
   useEffect(() => {
-    const onHash = () => {
-      const s = surpriseFromAddress(), o = sharedFromAddress()
-      if (s || o) { setGarden(s); setShared(o) }
+    let current = 0
+    async function checkSharedLink() {
+      const request = ++current
+      const walk = surpriseFromAddress()
+      const online = sharedFromAddress()
+      setGarden(walk)
+      setShared(online)
+      setMuseumError(null)
+      setSharedProject(null)
+      setSharedMuseum(null)
+      setShowMuseum(false)
+      if (walk || online) {
+        setLoadingShare(false)
+        return
+      }
+
+      setLoadingShare(true)
+      try {
+        const invitation = await getSharedMuseumFromUrl()
+        if (request !== current) return
+        if (invitation) {
+          setSharedMuseum(invitation)
+          setShowMuseum(true)
+          return
+        }
+        const project = await getSharedProjectFromUrl()
+        if (request === current) setSharedProject(project)
+      } catch (err) {
+        if (request === current) setMuseumError(err instanceof TypeError ? 'Check your connection and try again.' : err.message)
+      } finally {
+        if (request === current) setLoadingShare(false)
+      }
     }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    checkSharedLink()
+    window.addEventListener('hashchange', checkSharedLink)
+    return () => {
+      current++
+      window.removeEventListener('hashchange', checkSharedLink)
+    }
   }, [])
 
   useEffect(() => {
@@ -453,10 +495,93 @@ export default function App() {
     )
   }
 
+  // If a share URL was provided, show loading state until decoded
+  const hasShareParam = typeof window !== 'undefined' && (
+    new URLSearchParams(window.location.search).has('m') ||
+    window.location.hash.includes('view=') || window.location.search.includes('view=') ||
+    window.location.hash.includes('museum=') || window.location.search.includes('museum=')
+  )
+  if (loadingShare && hasShareParam) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#0f172a',
+        color: '#fff',
+        fontFamily: 'system-ui, sans-serif',
+        gap: '16px'
+      }}>
+        <div style={{
+          width: '36px',
+          height: '36px',
+          border: '3px solid rgba(255,255,255,0.1)',
+          borderTopColor: '#3b82f6',
+          borderRadius: '50%',
+          animation: 'appSpin 0.8s linear infinite'
+        }} />
+        <p style={{ color: '#94a3b8', fontSize: '0.9rem', margin: 0 }}>Opening shared experience...</p>
+        <style>{`@keyframes appSpin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    )
+  }
+
+  if (museumError) {
+    return <main style={{ margin: '15vh auto', padding: 24, maxWidth: 440, fontFamily: 'system-ui' }}>
+      <h1>Could not open this museum</h1>
+      <p role="alert">{museumError}</p>
+      <button onClick={() => window.location.reload()}>Try again</button>
+    </main>
+  }
+
+  // Render full-featured live shared site viewer if opened via share link
+  if (sharedProject) {
+    return (
+      <SharedSiteViewer 
+        project={sharedProject}
+        onRemix={async (remixProject) => {
+          const { saveProject } = await import('./utils/db')
+          const newId = uuidv4()
+          const projectData = {
+            ...remixProject,
+            id: newId,
+            name: `${remixProject?.name || 'Shared Website'} (Remix)`,
+            updatedAt: Date.now(),
+            createdAt: Date.now()
+          }
+          await saveProject(projectData)
+          window.history.replaceState(null, '', window.location.pathname)
+          setSharedProject(null)
+          setActiveProjectId(newId)
+          setForceLanding(false)
+          setShowEditor(true)
+        }}
+        onExit={() => {
+          window.history.replaceState(null, '', window.location.pathname)
+          setSharedProject(null)
+        }}
+      />
+    )
+  }
+
+  if (museumLibrary && !showMuseum) return <Suspense fallback={<p>Opening museums…</p>}><MuseumLibrary onExit={()=>setMuseumLibrary(false)} onOpen={draft=>{setMuseumDraft(draft);setShowMuseum(true)}} /></Suspense>
   if (showMuseum) {
     return (
       <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#1e1b19', color: '#f6efe3', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'system-ui, sans-serif' }}>Opening the museum…</div>}>
-        <Museum onExit={() => setShowMuseum(false)} />
+        <Museum 
+          draft={sharedMuseum ? null : museumDraft} initialConfig={sharedMuseum}
+          onExit={() => {
+            if (sharedMuseum) {
+              window.history.replaceState(null, '', window.location.pathname)
+              setSharedMuseum(null)
+            }
+            setMuseumLibrary(true)
+            setMuseumDraft(null)
+            setShowMuseum(false)
+          }} 
+        />
       </Suspense>
     )
   }
@@ -488,7 +613,7 @@ export default function App() {
         setShowEditor(true)
       }} 
       onGoDashboard={() => setForceLanding(false)}
-      onOpenMuseum={() => setShowMuseum(true)}
+      onOpenMuseum={() => setMuseumLibrary(true)}
       onOpenGarden={(edit) => setGarden({ edit })}
       hasProjects={hasProjects}
     />

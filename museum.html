@@ -1049,7 +1049,6 @@ addEventListener('keydown',e=>{
   if(e.key==='p'||e.key==='P'){ setLook(!painted); }
   if(e.key==='t'||e.key==='T'){ nextTime(); }
   if(e.key==='m'||e.key==='M'){ setMusic(!music.on); }
-  if(e.key==='k'||e.key==='K'){ setDebug(Characters.toggleDebug()); }
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
 });
 addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
@@ -1283,7 +1282,6 @@ function renderSheet(){
   </fieldset>
   <fieldset><legend>Visitors</legend>
     <label class="chk"><input type="checkbox" id="f-hold" ${visitors.some(v=>v.holdHands)?'checked':''}> Visitor couples hold hands</label>
-    <label class="chk"><input type="checkbox" id="f-debug" ${debugShown?'checked':''}> Show route and character states (K)</label>
     <button class="mini" type="button" id="f-clearwish" style="justify-self:start">Clear the wishes board</button>
   </fieldset>
   <div class="sh-foot"><button class="mini" id="sh-reset" type="button">Reset to the example</button><button class="pbtn" id="sh-done2" type="button">Back to the museum</button></div>`;
@@ -1302,13 +1300,10 @@ function switchTheme(k){
   applyAccent(); buildTheme(); applyCfg(); save(); renderSheet();
 }
 let applyTimer=null;
-let debugShown=false;
-function setDebug(on){ debugShown=on; const el=document.getElementById('f-debug'); if(el) el.checked=on; }
 sheetEl.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='f-theme'){ switchTheme(t.value); return; }
   if(t.id==='f-hold'){ visitors.forEach(v=>{ v.holdHands=t.checked; }); return; }
-  if(t.id==='f-debug'){ setDebug(Characters.toggleDebug(t.checked)); return; }
   if(t.dataset.k){
     cfg[t.dataset.k]=t.value;
     if(t.dataset.k==='style1' && cfg.theme==='baby'){ cfg.style2=opp(cfg.style1); applyCfg(); save(); renderSheet(); return; }

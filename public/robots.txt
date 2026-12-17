@@ -1,7 +1,47 @@
+# Robots.txt for SiteForge by Otaga Studio (https://studio.otaga.in/)
+
 User-agent: *
 Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /sitemap.xml
 
+# Explicitly welcome AI Answer Engines & LLM scrapers (AEO / GEO)
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# Canonical Sitemap & LLM manifest
 Sitemap: https://studio.otaga.in/sitemap.xml
 
-# IndexNow API Key
+# IndexNow API Key for instant search indexing
 # Key file: https://studio.otaga.in/a4e37b1c24e4845b0a7f0e3d8c9f12567.txt

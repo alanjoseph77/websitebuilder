@@ -107,7 +107,7 @@ export const linkFor = (entry) => `${base()}#${entry.kind === 'museum' ? 'museum
  * Upload a surprise and return its entry { id, key, secret, kind, title }.
  * photos is an array of data URLs (or null for an empty place).
  */
-export async function shareOnline({ kind, title, data, photos, onProgress }) {
+export async function shareOnline({ kind, title, data, photos, onProgress, draftId }) {
   const id = toUrl(random(16)), raw = random(16), secret = toUrl(random(18))
   const key = await openKey(raw)
   const owner = str(hex(await window.crypto.subtle.digest('SHA-256', enc.encode(secret))))
@@ -124,6 +124,7 @@ export async function shareOnline({ kind, title, data, photos, onProgress }) {
   await call('POST', 'surprises', { query: `&documentId=${id}`, body: { fields: { data: bin(sealed), owner } } })
   onProgress?.(used.length + 1, used.length + 1)
   const entry = { id, key: toUrl(raw), secret, kind, title, photos: used.map(([, i]) => i), at: Date.now() }
+  if (draftId) entry.draftId = draftId // Keep each local museum’s links and guestbook separate.
   saveBook([entry, ...madeLinks()])
   return entry
 }
@@ -179,6 +180,8 @@ export async function readWishes(id, keyText) {
 
 /** Read #gift=ID.KEY or #museum=ID.KEY from the address bar. */
 export function sharedFromAddress() {
+  // Older invitations put the museum data itself in the hash, with no ID.key separator.
+  if (window.location.hash.startsWith('#museum=') && !/^#museum=[\w-]+\./.test(window.location.hash)) return null
   const m = /^#(gift|museum)=([\w-]+)(?:\.([\w-]+))?$/.exec(window.location.hash)
   if (m) return { kind: m[1] === 'museum' ? 'museum' : 'walk', id: m[2], key: m[3] || '' }
   return /^#(gift|museum)=/.test(window.location.hash) ? { kind: 'walk', id: '', key: '' } : null

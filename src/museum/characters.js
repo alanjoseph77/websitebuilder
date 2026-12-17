@@ -1554,6 +1554,7 @@ var Pp = class {
     for (let e26 = 0; e26 < Ip; e26++)
       for (let t3 = 0; t3 <= i2; t3++) {
         let n3 = e26 * (i2 + 1) + t3, r3 = (t3 % 2 ? 0.8 : 1) * (e26 < 2 ? 1 : 1 - e26 / Ip * 0.04);
+        if (e26 === Ip - 2) r3 *= 0.76; // woven stripe just above the skirt hem
         s2[n3 * 3] = l2.r * r3, s2[n3 * 3 + 1] = l2.g * r3, s2[n3 * 3 + 2] = l2.b * r3, c2[n3 * 2] = t3 / i2, c2[n3 * 2 + 1] = e26 / (Ip - 1);
       }
     let u2 = [];
@@ -1659,8 +1660,13 @@ var Pp = class {
       let n3 = new Ar();
       n3.setAttribute(`position`, new W(e26, 3)), n3.setIndex(t3), n3.computeVertexNormals(), r2.add(new G(Ju(n3, df, q.skin), md(J.skin, 0)));
     }
-    for (let e26 of [-1, 1])
-      ;
+    // A curved back yoke and a folded edge follow the shirt surface.
+    const yoke = [[-.13,.397],[-.085,.385],[0,.379],[.085,.385],[.13,.397]];
+    this.add(mp(yoke, 1, .003, .004, .004, Q ? '#bccbd8' : '#decfc1', .001), r2, t2);
+    if (Q) {
+      const pocket = [[.05,.355],[.05,.302],[.083,.288],[.113,.302],[.113,.355]];
+      this.add(mp(pocket, -1, .003, .0025, .0025, '#becbd8', .001), r2, t2);
+    }
     this.add(pp(-0.085, 0.085, 0.44, 0.502, 1, 3e-3, mf, 10, 4), r2, t2), this.add(mp([[0, 0.402], [0, 0.33], [0, 0.25], [0, 0.18], [0, Q ? 0.06 : Lp + 0.02]], -1, 12e-4, Q ? 0.012 : 55e-4, Q ? 0.012 : 55e-4, Q ? `#d2dde8` : `#e9e6de`, 8e-4), r2, t2);
     {
       let e26 = [];
@@ -2013,7 +2019,7 @@ var Pp = class {
   buildLimbs() {
     let e25 = this.body, t2 = J.rider;
     for (let n2 = 0; n2 < 2; n2++) {
-      Q ? (this.thigh.push(new xf(e25, [0.089, 0.089, 0.085, 0.078, 0.07], pf, q.cloth, t2)), this.shin.push(new xf(e25, [0.068, 0.066, 0.064, 0.062, 0.06, 0.058, 0.057], pf, q.cloth, t2))) : (this.thigh.push(new xf(e25, [0.088, 0.084, 0.076, 0.066, 0.058], df, q.skin, J.skin)), this.shin.push(new xf(e25, [0.055, 0.06, 0.061, 0.055, 0.045, 0.037, 0.032], df, q.skin, J.skin))), this.socks.push(new xf(e25, [0.036, 0.0375, 0.039, 0.0395], _f, q.cloth, t2));
+      Q ? (this.thigh.push(new xf(e25, [0.091, 0.095, 0.086, 0.075, 0.068], pf, q.cloth, t2)), this.shin.push(new xf(e25, [0.067, 0.070, 0.073, 0.066, 0.057, 0.051, 0.055], pf, q.cloth, t2))) : (this.thigh.push(new xf(e25, [0.088, 0.084, 0.076, 0.066, 0.058], df, q.skin, J.skin)), this.shin.push(new xf(e25, [0.055, 0.061, 0.065, 0.056, 0.044, 0.035, 0.032], df, q.skin, J.skin))), this.socks.push(new xf(e25, [0.036, 0.0375, 0.039, 0.0395], _f, q.cloth, t2));
       let n3 = Q ? 1.14 : 1;
       this.upperArm.push(new xf(e25, [0.05, 0.048, 0.044, 0.039, 0.036].map((e26) => e26 * n3), df, q.skin, J.skin)), this.foreArm.push(new xf(e25, [0.035, 0.038, 0.036, 0.031, 0.026, 0.024].map((e26) => e26 * n3), df, q.skin, J.skin));
       let r2 = Q ? yf(rd(0.07, pf, q.cloth, 14, 10), t2) : yf(rd(0.058, df, q.skin, 14, 10), J.skin), i2 = yf(rd(0.036 * n3, df, q.skin, 12, 8), J.skin), a2 = ep();
@@ -2021,20 +2027,34 @@ var Pp = class {
       let o2 = yf(a2, t2);
       e25.add(r2, i2, o2), this.knees.push(r2), this.elbows.push(i2), this.feet.push(o2);
     }
-    for (let t3 = 0; t3 < 2; t3++) {
-      let n2 = t3 === 0 ? 1 : -1, r2 = new On(), i2 = [];
-      i2.push(ed(rd(0.025, df, q.skin, 10, 6), 0, 0, 0));
-      let a2 = rd(1, df, q.skin, 14, 10);
-      a2.scale(0.02, 0.044, 0.036), i2.push(a2.translate(0, -0.042, 0));
-      let o2 = rd(1, df, q.skin, 12, 8);
-      o2.scale(0.017, 0.036, 0.032), o2.rotateX(-0.3), i2.push(o2.translate(-n2 * 6e-3, -0.088, -6e-3));
-      let s2 = rd(1, df, q.skin, 10, 6);
-      s2.scale(0.015, 0.018, 0.028), i2.push(s2.translate(-n2 * 0.011, -0.116, -0.012));
-      let c2 = rd(1, df, q.skin, 10, 6);
-      c2.scale(0.012, 0.028, 0.013), c2.rotateX(0.35), c2.rotateZ(n2 * 0.25), i2.push(c2.translate(-n2 * 0.01, -0.05, -0.034));
-      for (let e26 of i2)
-        this.add(Q ? e26.scale(1.12, 1.1, 1.12) : e26, r2, J.skin);
-      r2.visible = false, e25.add(r2), this.walkHands.push(r2);
+    for (let index = 0; index < 2; index++) {
+      const side = index === 0 ? 1 : -1;
+      const hand = new On();
+      const parts = [];
+      const pad = (x, y, z, width, length, depth, curl = 0) => {
+        const shape = rd(1, df, q.skin, 12, 8);
+        shape.scale(width, length, depth).rotateZ(-side * curl).translate(side * x, y, z);
+        parts.push(shape);
+      };
+      pad(0, 0, 0, .023, .023, .026);
+      pad(0, -.038, 0, .018, .047, .036);
+      // Stagger the knuckles and turn the fingertips gently toward the palm.
+      const lengths = [.060, .066, .061, .048];
+      lengths.forEach((length, finger) => {
+        const z = -.024 + finger * .016;
+        const knuckle = -.067 + .004 * Math.abs(finger - 1);
+        const radius = finger === 3 ? .0073 : .0086;
+        pad(-.002, knuckle - length * .24, z, radius, length * .32, radius, .14);
+        pad(-.009, knuckle - length * .68, z, radius * .9, length * .27, radius * .9, .38);
+      });
+      pad(-.009, -.044, -.032, .011, .028, .013, .32);
+      pad(-.021, -.067, -.041, .0095, .018, .011, .52);
+      const geometry = sd(parts);
+      if (Q) geometry.scale(1.12, 1.1, 1.12);
+      this.add(geometry, hand, J.skin);
+      hand.visible = false;
+      e25.add(hand);
+      this.walkHands.push(hand);
     }
   }
   drapeSkirt(e25, t2, n2 = 0, r2 = [0, 0, 0]) {
@@ -2054,11 +2074,15 @@ var Pp = class {
             let t3 = e27 < 2 ? this.thighA[e27] : this.shinA[e27 - 2], n3 = e27 < 2 ? this.thighB[e27] : this.shinB[e27 - 2];
             if (!t3 || !n3)
               continue;
-            Bp.subVectors(n3, t3);
-            let r4 = Math.min(1, Math.max(0, Vp.subVectors(zp, t3).dot(Bp) / (Bp.lengthSq() + 1e-6)));
-            Bp.multiplyScalar(r4).add(t3), Vp.subVectors(zp, Bp), Vp.y = 0;
-            let i4 = Vp.length(), a3 = e27 < 2 ? 0.112 : 0.075;
-            i4 < a3 && i4 > 1e-5 && zp.addScaledVector(Vp, (a3 - i4) / i4);
+            // Keep each pleat outside the leg at this height. Pushing toward the
+            // nearest surface can fold a front pleat behind a raised knee.
+            const radius = e27 < 2 ? 0.116 : 0.082;
+            if (zp.y > Math.max(t3.y,n3.y) + radius || zp.y < Math.min(t3.y,n3.y) - radius) continue;
+            const rise = n3.y - t3.y;
+            const along = Math.abs(rise) > .001 ? Math.max(0, Math.min(1, (zp.y-t3.y)/rise)) : .5;
+            Bp.lerpVectors(t3, n3, along);
+            const clearance = (zp.x-Bp.x)*g2.x + (zp.z-Bp.z)*g2.z;
+            if (clearance < radius) zp.addScaledVector(g2, radius-clearance);
           }
         if (n2 < 1 && this.thighA.length === 2) {
           let e27 = Cf(0.28, 0.7, y2) * (1 - n2);
@@ -2212,14 +2236,14 @@ var Pp = class {
         p3 = -s2 + 2 * s2 * e27, m3 = 0.035 * Cf(0.72, 1, e27) * n2, h3 = (0.22 * (1 - Cf(0, 0.18, e27)) - 0.5 * Cf(0.7, 1, e27)) * n2;
       } else {
         let e27 = (l3 - o2) / (1 - o2), t3 = e27 * e27 * (3 - 2 * e27);
-        p3 = s2 - 2 * s2 * t3 + 0.13 * r2 * n2 * Math.sin(Math.PI * e27), m3 = c2 * Math.sin(Math.PI * e27) + 0.035 * (1 - Cf(0, 0.3, e27)) * n2, h3 = (-0.5 + 0.72 * t3) * n2;
+        p3 = s2 - 2 * s2 * t3 + 0.13 * r2 * n2 * Math.sin(Math.PI * e27), m3 = c2 * Math.sin(Math.PI * e27) * (1.22 - .44 * e27) + 0.035 * (1 - Cf(0, 0.3, e27)) * n2, h3 = (-0.5 + 0.72 * t3) * n2;
       }
       p3 += (e26 === 0 ? -0.05 : 0.02) * (1 - n2), t2.ankle[e26].set(a3 * (0.1 - 0.015 * r2), 0.07 + m3, p3), t2.footQ[e26].setFromEuler(Dp.set(h3, a3 * 0.14 * (1 - n2), 0, `YXZ`));
       let g3 = t2.ankle[e26].x - a3 * 0.085;
       d2 = Math.min(d2, t2.ankle[e26].y + Math.sqrt(Math.max(0, u2 * u2 - p3 * p3 - g3 * g3)));
     }
     let p2 = Math.sin(a2 * 1.8) * 35e-4 * (1 - n2), m2 = -(0.02 + 0.035 * n2 + 0.13 * r2), h2 = -0.07 * n2 * Math.cos(i2) * (1 - 0.3 * r2), g2 = -0.015 * n2 * Math.cos(i2 - 1.9) - Math.max(-0.1, Math.min(0.1, e25.turn * e25.speed * 0.03));
-    t2.torsoP.set(0.012 * n2 * Math.cos(i2 - 1.9), d2 + 0.065 + p2 + 0.015 * r2 * n2, 0), t2.torsoQ.setFromEuler(Dp.set(m2, h2, g2, `YXZ`)), t2.head.set(-m2 * 0.8 - 0.03 + e25.lookUp, e25.look - h2 * 0.8, -g2 * 0.6 + 0.035 * Math.sin(a2 * 0.31) * (1 - n2));
+    t2.torsoP.set(0.022 * n2 * Math.cos(i2 - 1.9), d2 + 0.065 + p2 + 0.015 * r2 * n2, 0), t2.torsoQ.setFromEuler(Dp.set(m2, h2, g2, `YXZ`)), t2.head.set(-m2 * 0.8 - 0.03 + e25.lookUp, e25.look - h2 * 0.8, -g2 * 0.6 + 0.035 * Math.sin(a2 * 0.31) * (1 - n2));
     for (let e26 = 0; e26 < t2.ponyX.length; e26++) {
       let o3 = Math.sin(2 * i2 - e26 * 0.9) * 0.05 * n2 + Math.sin(a2 * 1.4 - e26 * 0.8) * 0.025;
       t2.ponyX[e26] = (e26 === 0 ? -(m2 + t2.head.x) - 0.14 - 0.08 * n2 - 0.12 * r2 : -0.03 - 0.05 * r2) + o3, t2.ponyZ[e26] = Math.sin(i2 - e26 * 0.8) * 0.06 * n2 + Math.sin(a2 * 1.9 - e26 * 1.1) * 0.03;
@@ -2228,7 +2252,7 @@ var Pp = class {
     for (let e26 = 0; e26 < 2; e26++) {
       let i3 = e26 === 0 ? 1 : -1;
       t2.hip[e26].copy(t2.torsoP).add(Xp.set(i3 * 0.085, -0.065, 0)), t2.kneePole[e26].set(i3 * 0.08, 0.05, -1).normalize();
-      let o3 = xp(i3).applyQuaternion(t2.torsoQ).add(t2.torsoP), s3 = n2 * (0.15 + 0.05 * r2) * Math.cos(2 * Math.PI * f2[e26]), c3 = (1 - n2) * (1 - r2), l3 = Xp.set(i3 * (0.105 + 0.01 * Math.sin(a2 * 0.9 + e26 * 1.7) * c3), -0.47 + Math.max(0, -s3) * 0.25 + 6e-3 * Math.sin(a2 * 1.3 + e26) * c3, 0.025 + s3 + 8e-3 * Math.sin(a2 * 0.7 + e26 * 2.3) * c3), u3 = Zp.set(i3 * 0.01, -0.3, -0.08 + s3 * 1.3);
+      let o3 = xp(i3).applyQuaternion(t2.torsoQ).add(t2.torsoP), s3 = n2 * (0.15 + 0.05 * r2) * Math.cos(2 * Math.PI * f2[e26] - 0.16), c3 = (1 - n2) * (1 - r2), l3 = Xp.set(i3 * (0.068 + 0.01 * Math.sin(a2 * 0.9 + e26 * 1.7) * c3), -0.47 + Math.max(0, -s3) * 0.25 + 6e-3 * Math.sin(a2 * 1.3 + e26) * c3, -0.025 + s3 + 8e-3 * Math.sin(a2 * 0.7 + e26 * 2.3) * c3), u3 = Zp.set(i3 * 0.01, -0.3, -0.08 + s3 * 1.3);
       t2.wrist[e26].copy(l3).lerp(u3, r2).add(o3), t2.elbowPole[e26].set(i3 * (0.3 + 0.2 * r2), -0.2 * r2, 1).normalize(), t2.armL[e26][0] = Cp[0], t2.armL[e26][1] = Cp[1];
     }
   }
@@ -2329,7 +2353,11 @@ var rm = class {
     let t2 = this.time;
     if (this.mode === `walk`) {
       let n2 = Math.max(0, this.speed), r2 = Math.min(1, Math.max(0, (n2 - 2.2) / 1.4));
-      this.run += (r2 - this.run) * Math.min(1, e25 * 4), this.phase += n2 * e25 / Ep(this.run) * Math.PI * 2;
+      this.run += (r2 - this.run) * Math.min(1, e25 * 4);
+      // The stance foot travels a shorter distance at low speed. Match its
+      // cycle to that distance so slow steps stay planted on the ground.
+      const strideScale = Math.min(1, n2 / 1.1);
+      if (strideScale > 0) this.phase += n2 * e25 * Math.PI * 2 / (Ep(this.run) * strideScale);
       let i2 = { blend: 1, side: 1, speed: n2, phase: this.phase, run: this.run, turn: this.turnRate, look: this.look, lookUp: this.lookUp, time: t2 }, a2 = { speed: 0, steer: 0, lean: 0, crank: this.crank, wheel: this.wheel, pedaling: 0, time: t2, kick: 1, sprint: 0 };
       this.rider.update(e25, a2, i2);
     } else {

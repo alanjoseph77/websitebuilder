@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import { v4 as uuidv4 } from 'uuid'
-import { Folder, Clock, Plus, ExternalLink, Trash2, LayoutTemplate, ArrowRight } from 'lucide-react'
+import { Folder, Clock, Plus, ExternalLink, Trash2, LayoutTemplate, ArrowRight, Share2 } from 'lucide-react'
 import { getProjects, saveProject as saveProjectToDB, deleteProject as deleteProjectFromDB } from '../utils/db'
+import ShareModal from './ShareModal'
 
 export default function ProjectDashboard({ onOpenProject, onGoHome }) {
   const [projects, setProjects] = useState([])
+  const [sharingProject, setSharingProject] = useState(null)
 
   useEffect(() => {
     getProjects().then(data => {
@@ -122,13 +124,26 @@ export default function ProjectDashboard({ onOpenProject, onGoHome }) {
               <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(234, 88, 12, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c' }}>
                 <Folder size={24} strokeWidth={2.5} />
               </div>
-              <button 
-                className="pd-icon-btn"
-                onClick={(e) => handleDelete(e, project.id)}
-                title="Delete Project"
-              >
-                <Trash2 size={16} />
-              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button 
+                  className="pd-icon-btn"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setSharingProject(project)
+                  }}
+                  title="Share Project"
+                  style={{ background: '#e0e7ff', color: '#4338ca' }}
+                >
+                  <Share2 size={16} />
+                </button>
+                <button 
+                  className="pd-icon-btn"
+                  onClick={(e) => handleDelete(e, project.id)}
+                  title="Delete Project"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
             </div>
             
             <h3 style={{ fontSize: '1.3rem', fontWeight: '800', color: '#111827', margin: '0 0 12px 0', letterSpacing: '-0.5px' }}>
@@ -148,6 +163,13 @@ export default function ProjectDashboard({ onOpenProject, onGoHome }) {
           </div>
         ))}
       </div>
+
+      {sharingProject && (
+        <ShareModal 
+          project={sharingProject} 
+          onClose={() => setSharingProject(null)} 
+        />
+      )}
     </div>
   )
 }
