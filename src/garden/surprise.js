@@ -11,7 +11,7 @@ const HASH = '#walk='
 
 export const MAX_NOTES = 6
 export const MAX = { gifts: 3, frames: 8, wishes: 5 }
-export const LIMITS = { to: 24, from: 24, note: 180, letter: 700, banner: 18, gift: 180, caption: 60, wish: 100 }
+export const LIMITS = { to: 24, from: 24, note: 180, letter: 700, banner: 18, words: 20, gift: 180, caption: 60, wish: 100 }
 
 export const ROOM_STYLES = { birthday: 'Birthday', love: 'Love', friend: 'Friends', family: 'Family' }
 export const CENTRES = { cake: 'Cake with candles', flowers: 'Vase of flowers', candles: 'Candles', none: 'Nothing' }
@@ -35,6 +35,7 @@ export const PRESETS = {
       frames: pictures('Us', 'My favourite view', 'That one evening', 'Many more to come'),
       wishes: ['More slow mornings', 'A trip with no plan', 'Dancing in the kitchen', 'Growing old, laughing'],
     },
+    show: { on: true, words: 'I love you' },
     letter: 'You walked all this way, so here it is.\n\nYou are my favourite person. Not for one big reason, but for a hundred small ones that I notice every day.\n\nThank you for being you.',
   },
   friend: {
@@ -52,6 +53,7 @@ export const PRESETS = {
       frames: pictures('Partners in crime', 'That trip', 'Still laughing about this', 'The next adventure'),
       wishes: ['More bad jokes', 'A road trip soon', 'Good coffee, long talks'],
     },
+    show: { on: true, words: 'Best friends' },
     letter: 'Some friends are there for the big days. You are there for the boring ones too, and that matters more.\n\nI do not say it enough, so I built a garden to say it.\n\nThank you for being my friend.',
   },
   family: {
@@ -69,6 +71,7 @@ export const PRESETS = {
       frames: pictures('Home', 'Where it all began', 'A good day', 'All of us'),
       wishes: ['Good health', 'Slow Sundays', 'More meals together'],
     },
+    show: { on: true, words: 'Thank you' },
     letter: 'You have looked after me in more ways than I will ever be able to count.\n\nTonight I wanted to give you something quiet and beautiful, with nothing for you to do except enjoy it.\n\nThank you. I love you.',
   },
   birthday: {
@@ -86,15 +89,21 @@ export const PRESETS = {
       frames: pictures('Little you', 'Best day ever', 'Cake time', 'To the year ahead'),
       wishes: ['A year of good news', 'New places', 'Lots of cake', 'Dreams that come true'],
     },
+    show: { on: true, words: 'Happy Birthday' },
     letter: 'Happy birthday.\n\nI hope today feels like this garden: warm lights, soft music and everyone you love not far away.\n\nHere is to you, and to the year ahead.',
   },
 }
 
+const NO_SHOW = { on: false, words: '' }
 const NO_HOUSE = { on: false, gifts: [], frames: [], wishes: [] }
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
 
 const list = (v, fallback, max, limit) => (Array.isArray(v) ? v : fallback).slice(0, max).map((t) => text(t, limit))
+const tidyShow = (raw, kind) => {
+  const o = raw && typeof raw === 'object' ? raw : PRESETS[kind].show
+  return { on: o.on !== false, words: text(o.words, LIMITS.words) }
+}
 const oneOf = (v, options, fallback) => (Object.prototype.hasOwnProperty.call(options, v) ? v : fallback)
 
 function tidyHouse(raw, kind) {
@@ -123,6 +132,7 @@ export function tidy(raw) {
     from: text(o.from, LIMITS.from),
     notes: notes.length ? notes : [''],
     house: tidyHouse(o.house, kind),
+    show: tidyShow(o.show, kind),
     letter: typeof o.letter === 'string' ? text(o.letter, LIMITS.letter) : PRESETS[kind].letter,
   }
 }
@@ -133,11 +143,12 @@ const filled = (items) => items.map((n) => n.trim()).filter(Boolean)
 export function forWalking(s) {
   return {
     ...s, to: s.to.trim(), from: s.from.trim(), notes: filled(s.notes), letter: s.letter.trim(),
+    show: { ...s.show, words: s.show.words.trim() },
     house: { ...s.house, banner: s.house.banner.trim() || (s.to.trim() ? `For ${s.to.trim()}` : ''), gifts: filled(s.house.gifts), wishes: filled(s.house.wishes) },
   }
 }
 /** Read back a walk that was shared, trusting nothing about its shape. */
-export const fromShare = (raw) => forWalking(tidy({ ...raw, letter: raw?.letter || '', house: raw?.house || NO_HOUSE }))
+export const fromShare = (raw) => forWalking(tidy({ ...raw, letter: raw?.letter || '', house: raw?.house || NO_HOUSE, show: raw?.show || NO_SHOW }))
 
 export function loadDraft() {
   try { return tidy(JSON.parse(localStorage.getItem(STORE))) } catch { return tidy(null) }
@@ -158,7 +169,7 @@ export function savePhotos(p) {
 /** Build a link that carries the words by itself, with no photos. */
 export function surpriseLink(s) {
   const w = forWalking(s)
-  const bytes = new TextEncoder().encode(JSON.stringify([2, w.to, w.from, w.notes, w.letter, w.house]))
+  const bytes = new TextEncoder().encode(JSON.stringify([3, w.to, w.from, w.notes, w.letter, w.house, w.show]))
   let bin = ''
   bytes.forEach((b) => { bin += String.fromCharCode(b) })
   const code = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -166,7 +177,7 @@ export function surpriseLink(s) {
 }
 
 // a link that was cut short opens an empty garden, never the starter notes as if someone had written them
-const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '', house: NO_HOUSE } }
+const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '', house: NO_HOUSE, show: NO_SHOW } }
 
 /** Read a surprise out of the address bar. Returns null when there is none. */
 export function surpriseFromAddress() {
@@ -174,9 +185,9 @@ export function surpriseFromAddress() {
   if (!hash.startsWith(HASH)) return null
   try {
     const bin = atob(hash.slice(HASH.length).replace(/-/g, '+').replace(/_/g, '/'))
-    const [version, to, from, notes, letter, house] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))))
-    if ((version !== 1 && version !== 2) || !Array.isArray(notes)) return BROKEN
-    return { gift: fromShare({ to, from, notes, letter, house }) }
+    const [version, to, from, notes, letter, house, show] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))))
+    if (![1, 2, 3].includes(version) || !Array.isArray(notes)) return BROKEN
+    return { gift: fromShare({ to, from, notes, letter, house, show }) }
   } catch {
     return BROKEN
   }

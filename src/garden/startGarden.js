@@ -9,19 +9,22 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { createHouse, HX, REST_X } from './house';
+import { createDeck, nearDeck, WALK, FACING, CX, CZ } from './fireworks';
 
 /**
  * options:
  *   name, noteCount     who the walk is for, and how many notes hang along the path
  *   stick, knob         elements used as the on-screen joystick
  *   house               what stands in the surprise house: {on, style, banner, gifts, centre, wishes, tune, frames:[{art,img}]}
+ *   show                the fireworks: {on, words}; the name is added by itself
  *   on                  callbacks: onNote(i,found), onNoteClose(), onLetter(), onStroll(bool), onMuted(bool), onTouch(),
- *                       onHouse('near'|'surprise'|'leave'), onFocus(item|null), onItem(item), onItemClose(), onLeft(number still unopened)
+ *                       onHouse('near'|'surprise'|'leave'), onFocus(item|null), onItem(item), onItemClose(), onLeft(number still unopened),
+ *                       onTour({index,place,total}|null), onShow('near'|'leave'|'start'|'end')
  *   adaptive            lower the resolution on slow devices (default true)
  * Returns null when the browser cannot start 3D graphics.
  */
 export function startGarden(host, options) {
-var opt=Object.assign({name:'',noteCount:0,adaptive:true,house:{on:false},on:{}},options);
+var opt=Object.assign({name:'',noteCount:0,adaptive:true,house:{on:false},show:{on:false},on:{}},options);
 function call(name){var f=opt.on[name];if(f)f.apply(null,Array.prototype.slice.call(arguments,1))}
 
 var cv=document.createElement('canvas');
@@ -87,8 +90,9 @@ function vec(x,y,z){return new THREE.Vector3(x,y,z)}
 function inst(geo,m,n){var o=new THREE.InstancedMesh(geo,m,n);o.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3).fill(1),3);o.count=0;o.frustumCulled=false;scene.add(o);return o}
 var underHouse=[], NOTHING=new THREE.Matrix4().makeScale(0,0,0);
 function inClear(x,z,m){var az=Math.abs(z);return (x>HX-3.8-m&&x<HX+6.2+m&&az<4.9+m)||(x>HX&&x<-32.4&&az<1.2+m*.5)}
-function clearing(o,x,z){if(inClear(x,z,o.userData.wide||.25))underHouse.push({o:o,i:o.count,m:D.matrix.clone()})}
-function setClearing(on){underHouse.forEach(function(p){p.o.setMatrixAt(p.i,on?NOTHING:p.m);p.o.instanceMatrix.needsUpdate=true})}
+function place1or2(x,z,m){return inClear(x,z,m)?1:nearDeck(x,z,m)?2:0}
+function clearing(o,x,z){var w=place1or2(x,z,o.userData.wide||.25);if(w)underHouse.push({o:o,i:o.count,m:D.matrix.clone(),w:w})}
+function setClearing(w,on){underHouse.forEach(function(p){if(p.w!==w)return;p.o.setMatrixAt(p.i,on?NOTHING:p.m);p.o.instanceMatrix.needsUpdate=true})}
 function put(o,x,y,z,ry,sx_,sy_,sz_,color){D.position.set(x,y,z);D.rotation.set(0,ry||0,0);D.scale.set(sx_||1,sy_||sx_||1,sz_||sx_||1);D.updateMatrix();clearing(o,x,z);
   o.setMatrixAt(o.count,D.matrix);if(color)o.setColorAt(o.count,color);o.count++}
 function putR(o,x,y,z,rx,ry,rz,s,color){D.position.set(x,y,z);D.rotation.set(rx,ry,rz);D.scale.set(s,s,s);D.updateMatrix();clearing(o,x,z);
@@ -119,7 +123,7 @@ var curve=new THREE.CatmullRomCurve3(cps,true,'catmullrom',.5); curve.arcLengthD
 var LEN=curve.getLength(), NS=640, sx=new Float32Array(NS), sz=new Float32Array(NS), stx=new Float32Array(NS), stz=new Float32Array(NS);
 for(i=0;i<NS;i++){var p=curve.getPointAt(i/NS),t=curve.getTangentAt(i/NS);sx[i]=p.x;sz[i]=p.z;stx[i]=t.x;stz[i]=t.z}
 function at(u){u=((u%1)+1)%1;var k=Math.floor(u*NS)%NS;return {x:sx[k],z:sz[k],tx:stx[k],tz:stz[k],nx:-stz[k],nz:stx[k]}}
-var BX0=3.3,BX1=14.7,SPUR1=36, house=null;
+var BX0=3.3,BX1=14.7,SPUR1=36, house=null, stage=null;
 function distPath(x,z){var best=1e9,bi=0;for(var k=0;k<NS;k+=2){var dx=x-sx[k],dz=z-sz[k],d=dx*dx+dz*dz;if(d<best){best=d;bi=k}}
   best=Math.sqrt(best); if(x>BX1&&x<SPUR1+1)best=Math.min(best,Math.abs(z)); return {d:best,i:bi}}
 var A0=.30,A1=.39;
@@ -132,11 +136,11 @@ var WATER=-.3;
 function height(x,z){var r=Math.sqrt(x*x+z*z);return -1.3*ss(14,11,r)+1.5*ss(5.6,3.4,r)}
 function deck(x){return .12+Math.sin(Math.PI*(x-BX0)/(BX1-BX0))}
 function onBridge(x,z){return x>BX0&&x<BX1&&Math.abs(z)<.95}
-function groundY(x,z){var f=house?house.floor(x,z):null;if(f!==null)return f;var h=height(x,z);return onBridge(x,z)?Math.max(h,deck(x)):h}
+function groundY(x,z){var f=house?house.floor(x,z):null;if(f!==null)return f;f=stage?stage.floor(x,z):null;if(f!==null)return f;var h=height(x,z);return onBridge(x,z)?Math.max(h,deck(x)):h}
 
 /* ---------- where things stand ---------- */
 var hideInMirror=[], circles=[], PR=.3, BENCH=[28,3.3];
-function circle(x,z,r,plant){circles.push([x,z,r,plant?inClear(x,z,plant):false])}
+function circle(x,z,r,plant){circles.push([x,z,r,plant?place1or2(x,z,plant):0])}
 var spots=[];
 (function(){
   for(var n=0;n<1400&&spots.length<64;n++){
@@ -171,7 +175,7 @@ function lit(r,g,b,x,z,k,cap){TC[0]=r;TC[1]=g;TC[2]=b;bake(x,z,TC,k);var c=cap||
 /* ---------- sky ---------- */
 scene.fog=new THREE.FogExp2(0x0a1028,.017);
 var camera=new THREE.PerspectiveCamera(66,1,.08,1200); camera.rotation.order='YXZ';
-scene.add(new THREE.HemisphereLight(0x7488d8,0x121a26,.95));
+var hemi=new THREE.HemisphereLight(0x7488d8,0x121a26,.95); scene.add(hemi);
 var moonL=new THREE.DirectionalLight(0xa9c0ff,.85); moonL.position.copy(moonDir).multiplyScalar(100); scene.add(moonL);
 var sky=new THREE.Mesh(new THREE.SphereGeometry(900,48,28),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   uniforms:{top:{value:new THREE.Color(0x02030c)},hor:{value:new THREE.Color(0x18274f)},uT:{value:20}},
@@ -195,7 +199,7 @@ var stars=new THREE.Group(); scene.add(stars);
   stars.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xdfe6ff,size:s[1],sizeAttenuation:false,transparent:true,opacity:s[2],fog:false,depthWrite:false})))});
 var moonTex=(function(){var c=document.createElement('canvas');c.width=256;c.height=128;var g=c.getContext('2d');g.fillStyle='#f3f5ff';g.fillRect(0,0,256,128);
   for(var i=0;i<60;i++){var r=4+rnd()*16;g.fillStyle='rgba(150,160,195,'+(.08+rnd()*.16)+')';g.beginPath();g.arc(rnd()*256,rnd()*128,r,0,6.28);g.fill()}return new THREE.CanvasTexture(c)})();
-var moon=new THREE.Mesh(new THREE.SphereGeometry(20,32,20),new THREE.MeshBasicMaterial({map:moonTex,fog:false})); scene.add(moon);
+var moon=new THREE.Mesh(new THREE.SphereGeometry(20,32,20),new THREE.MeshBasicMaterial({map:moonTex,fog:false,transparent:true,depthWrite:false})); scene.add(moon);
 var moonHalo=halo(0x9fb4ff,230,.45,0,0,0,true);
 
 /* ---------- ground ---------- */
@@ -584,8 +588,11 @@ var skyLan, skyLanD=[], skyLanH, SLN=LOW?40:84;
 
 /* ---------- the surprise house ---------- */
 house=createHouse({scene:scene,M:M,merge:merge,vmat:vmat,mat:mat,glow:glow,col:col,rgb:rgb,vec:vec,blob:blob,seg:seg,haloTex:haloTex,ss:ss,rng:rng,LOW:LOW});
+stage=createDeck({scene:scene,M:M,merge:merge,vmat:vmat,mat:mat,glow:glow,col:col,rgb:rgb,vec:vec,blob:blob,seg:seg,haloTex:haloTex,rng:rng,LOW:LOW,
+  fov:function(){return baseFov()},aspect:function(){return camera.aspect},audio:function(){return AU}});
+function setShow(cfg){stage.set(cfg.on!==false);setClearing(2,stage.state.on);deckNear=false;hush()}
 var houseRings=[];
-function setHouse(cfg){house.setRoom(cfg);setClearing(house.state.on);houseRings=house.circles();tune.on=false;focus=null;card=null;go=null;houseNear=false}
+function setHouse(cfg){house.setRoom(cfg);setClearing(1,house.state.on);houseRings=house.circles();tune.on=false;focus=null;card=null;go=null;tour=null;houseNear=false}
 
 /* ---------- moon shadows ---------- */
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -613,13 +620,13 @@ var P={x:s0.x,z:s0.z,fy:0,vx:0,vz:0,vy:0,ground:true,yaw:y0,pitch:.02,tyaw:y0,tp
 var stroll=false, su=U0, sy=0, soff=0, stride=0, dip=0, fov=baseFov(), roll=0;
 function okGround(x,z){
   if(x*x+z*z>53.5*53.5)return false;
-  if(groundY(x,z)<-.2||house.blocked(x,z))return false;
+  if(groundY(x,z)<-.2||house.blocked(x,z)||stage.blocked(x,z))return false;
   if(x>BX0&&x<BX1&&Math.abs(z)<1.25&&Math.abs(z)>=.95&&height(x,z)<deck(x)-.3)return false;
   return true;
 }
 function pushOut(){
-  var list=house.inside(P)?houseRings:circles, on=house.state.on;
-  for(var i=0;i<list.length;i++){var c=list[i];if(on&&c[3])continue;var dx=P.x-c[0],dz=P.z-c[1],r=c[2]+PR,d2=dx*dx+dz*dz;
+  var list=house.inside(P)?houseRings:circles, on=house.state.on, deck=stage.state.on;
+  for(var i=0;i<list.length;i++){var c=list[i];if((c[3]===1&&on)||(c[3]===2&&deck))continue;var dx=P.x-c[0],dz=P.z-c[1],r=c[2]+PR,d2=dx*dx+dz*dz;
     if(d2<r*r&&d2>1e-8){var d=Math.sqrt(d2),nx=dx/d,nz_=dz/d,x=c[0]+nx*r,z=c[1]+nz_*r;
       if(okGround(x,z)){P.x=x;P.z=z}
       var vn=P.vx*nx+P.vz*nz_; if(vn<0){P.vx-=vn*nx;P.vz-=vn*nz_}}}
@@ -628,9 +635,17 @@ function jump(){if(started&&P.ground&&!stroll){P.vy=4.9;P.ground=false}}
 function angd(a,b){var d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d}
 
 /* ---------- guided walk: round the loop past every note, then over the bridge to the tree ---------- */
-var GUIDE=1.7, guide={phase:'loop',dir:-1,s:SPUR1,side:1,gone:0,ox:0,oz:0,k:1}, finaleSeen=false, letterT=0;
+var GUIDE=1.7, guide={phase:'loop',dir:-1,s:SPUR1,side:1,gone:0,ox:0,oz:0,k:1}, speedUp=1, finaleSeen=false, letterT=0;
+var WSEG=WALK.slice(1).map(function(b,i){return Math.hypot(b[0]-WALK[i][0],b[1]-WALK[i][1])}), WLEN=WSEG.reduce(function(a,b){return a+b},0);
+/* how far along that path a point is, if it is on it */
+function onDeckWalk(){if(!stage.state.on)return -1;var best=1.6,at=-1,acc=0;for(var i=0;i<WSEG.length;i++){var a=WALK[i],b=WALK[i+1],f=Math.max(0,Math.min(1,((P.x-a[0])*(b[0]-a[0])+(P.z-a[1])*(b[1]-a[1]))/(WSEG[i]*WSEG[i]))),d=Math.hypot(P.x-a[0]-(b[0]-a[0])*f,P.z-a[1]-(b[1]-a[1])*f);if(d<best&&(i||f>.2)){best=d;at=acc+f*WSEG[i]}acc+=WSEG[i]}return at}
 function guidePoint(){
   if(guide.phase==='spur')return {x:guide.s,z:0,tx:guide.dir,tz:0};
+  if(guide.phase==='deck'){
+    /* along the short path to the fireworks; s is the distance from the bridge path */
+    var d=Math.max(0,Math.min(WLEN,guide.s)),i=0;while(i<WALK.length-2&&d>WSEG[i]){d-=WSEG[i];i++}
+    var a=WALK[i],b=WALK[i+1],f=d/WSEG[i];return {x:a[0]+(b[0]-a[0])*f,z:a[1]+(b[1]-a[1])*f,tx:(b[0]-a[0])/WSEG[i]*guide.dir,tz:(b[1]-a[1])/WSEG[i]*guide.dir};
+  }
   if(guide.phase==='house'){
     /* straight up the steps; on the way out, step round the low table */
     var w=Math.max(0,1-Math.abs(guide.s-(HX-.7))/2.4);return {x:guide.s,z:guide.side*1.5*ss(0,.55,w),tx:guide.dir,tz:0};
@@ -641,10 +656,12 @@ function setPhase(phase,dir,s){guide.phase=phase;guide.dir=dir;guide.s=s;var q=g
 var HOUSE0=sx[Math.floor(HU*NS)];
 function setStroll(on){
   if(on===stroll)return;
-  stroll=on; go=null;
+  stroll=on; go=null; endTour();
   if(on){
     sy=P.yaw; soff=0; guide.k=0; if(P.tpitch>.2)P.tpitch=.02;
+    var dw=onDeckWalk();
     if(P.x*P.x+P.z*P.z<4.2*4.2)guide.phase='island';
+    else if(dw>=0||stage.near(P.x,P.z))setPhase('deck',stage.state.seen||stage.state.t>=0?-1:1,dw<0?WLEN:dw);
     else if(house.state.on&&P.x<HOUSE0-.6&&P.x>HX-3.5&&Math.abs(P.z)<(P.x<HX+5?4.2:1.3)){guide.side=P.z<0?-1:1;setPhase('house',house.state.entered?1:-1,P.x)}
     else if(P.x<SPUR1-.5&&P.x>2&&Math.abs(P.z)<1.3)setPhase('spur',finaleSeen?1:-1,P.x);
     else{su=distPath(P.x,P.z).i/NS;setPhase('loop',1,0)}
@@ -653,8 +670,8 @@ function setStroll(on){
 }
 function guideStep(dt){
   /* wait while a note is open, and turn to face it */
-  guide.k+=((noteOpen>=0||card?0:1)-guide.k)*(1-Math.exp(-4*dt));
-  var v=GUIDE*guide.k, q, ease=1-Math.exp(-2.2*dt);
+  guide.k+=((noteOpen>=0||card||mailWaiting()?0:1)-guide.k)*(1-Math.exp(-4*dt));
+  var v=GUIDE*speedUp*guide.k, q, ease=1-Math.exp(-2.2*dt);
   if(guide.phase==='island'){
     var a=Math.atan2(P.z,P.x), r=Math.hypot(P.x,P.z), da=Math.min(Math.abs(a),v/2.75*dt);
     a-=da*(a<0?-1:1); r+=(2.75-r)*ease;
@@ -669,10 +686,15 @@ function guideStep(dt){
     guide.s+=guide.dir*v*dt;
     if(guide.dir<0&&guide.s<=REST_X){guide.s=REST_X;P.vx=P.vz=0;setStroll(false);return}
     if(guide.dir>0&&guide.s>=HOUSE0){su=HU;setPhase('loop',1,0)}
+  }else if(guide.phase==='deck'){
+    guide.s+=guide.dir*v*dt;
+    if(guide.dir>0&&guide.s>=WLEN){guide.s=WLEN;P.vx=P.vz=0;P.tyaw=P.yaw+angd(FACING,P.yaw);setStroll(false);lightT=2.4;return}
+    if(guide.dir<0&&guide.s<=0)setPhase('spur',1,WALK[0][0]);
   }else if(guide.phase==='spur'){
     guide.s+=guide.dir*v*dt;
     if(guide.dir<0&&guide.s<=2.75){guide.s=2.75;P.vx=P.vz=0;setStroll(false);return}
-    if(guide.dir>0&&guide.s>=SPUR1){su=0;setPhase('loop',1,0)}
+    if(guide.dir>0&&stage.state.on&&!stage.state.seen&&guide.s>=WALK[0][0]&&guide.s<WALK[0][0]+1)setPhase('deck',1,0);
+    else if(guide.dir>0&&guide.s>=SPUR1){su=0;setPhase('loop',1,0)}
   }else{
     var before=su; su=(su+v*dt/LEN)%1; guide.gone+=v*dt;
     if(house.state.on&&!house.state.entered&&before<HU&&su>=HU){guide.side=1;setPhase('house',-1,HOUSE0)}
@@ -682,7 +704,8 @@ function guideStep(dt){
   var d=Math.exp(-1.1*dt); guide.ox*=d; guide.oz*=d;
   P.x=q.x+guide.ox; P.z=q.z+guide.oz; P.vx=q.tx*v; P.vz=q.tz*v;
   var face=Math.atan2(-q.tx,-q.tz);
-  if(noteOpen>=0){var n=notes[noteOpen];face=Math.atan2(-(n.hx-P.x),-(n.hz-P.z))}
+  var fn=noteOpen>=0?noteOpen:mailWaiting()?mailNear:-1;
+  if(fn>=0){var n=notes[fn];face=Math.atan2(-(n.hx-P.x),-(n.hz-P.z))}
   sy+=angd(face,sy)*ease;
 }
 
@@ -707,6 +730,10 @@ function audioStart(){
         else{f.type='highpass';f.frequency.value=2400;v=.045;dur=.17}
         g.gain.setValueAtTime(v*str,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t0,Math.random()*2.5,dur+.05)},
       song:(function(){var g=ctx.createGain();g.gain.value=0;g.connect(master);return g})(),
+      /* a short burst of filtered noise, a falling thump and a rising whistle, for boxes and fireworks */
+      hit:function(type,freq,q,vol,dur,delay){var t0=ctx.currentTime+(delay||0),s=ctx.createBufferSource();s.buffer=nb;var f=ctx.createBiquadFilter(),g=ctx.createGain();f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t0,Math.random()*1.4,dur+.05)},
+      thump:function(a,b,vol,dur,delay){var t0=ctx.currentTime+(delay||0),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(a,t0);o.frequency.exponentialRampToValueAtTime(b,t0+dur);g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.05)},
+      sweep:function(a,b,vol,dur,delay){var t0=ctx.currentTime+(delay||0),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(a,t0);o.frequency.linearRampToValueAtTime(b,t0+dur);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.15);g.gain.linearRampToValueAtTime(0,t0+dur);o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.05)},
       chime:function(freq,vol,dur,delay,out){var t0=ctx.currentTime+(delay||0);[1,2.01,3.02].forEach(function(h,k){var o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq*h;
         g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol/(1+k*2.5),t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur/(1+k*.6));o.connect(g);g.connect(out||master);o.start(t0);o.stop(t0+dur+.05)})}};
   }catch(e){AU=null}
@@ -741,43 +768,115 @@ function freeNotes(){
   if(!noteGroup)return; scene.remove(noteGroup);
   noteGroup.traverse(function(o){if(o.geometry&&!o.isSprite)o.geometry.dispose();if(o.material)o.material.dispose()}); noteGroup=null;
 }
+/* weathered paint and wood, drawn in the shader like the bark */
+function worn(m){return surf(m,'float w1=n3(vTW*9.),w2=n3(vTW*vec3(60.,7.,60.)),w3=n3(vTW*31.);diffuseColor.rgb*=.72+.3*w1+.22*w2;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.11,.085),smoothstep(.66,.8,w3)*smoothstep(.45,.7,w1)*.6);')}
 function buildNotes(count){
-  freeNotes(); notes=[]; noteOpen=-1; noteGroup=new THREE.Group(); scene.add(noteGroup);
-  var slots=Math.floor(LEN/9.5), iron=col(0x4a4658);
-  var L=[[new THREE.CylinderGeometry(.018,.026,2.02,7),M(0,1.01,0),iron],[new THREE.TorusGeometry(.2,.017,6,18,Math.PI),M(.2,2.02,0),iron],
-    [new THREE.CylinderGeometry(.006,.006,.2,4),M(.4,1.92,0),iron],[new THREE.SphereGeometry(.035,8,6),M(0,2.05,0),iron],[blob(.12,1,.25,1.5,4),M(0,.02,0,0,0,0,1,.45,1),col(0x55586a)]];
-  var post=merge(L), paper=new THREE.PlaneGeometry(.5,.33); paper.translate(0,-.17,0);
+  freeNotes(); notes=[]; noteOpen=-1; mailNear=-1; noteGroup=new THREE.Group(); scene.add(noteGroup);
+  var slots=Math.floor(LEN/9.5), red=col(0x9a2c1e), redD=col(0x6e1d14), wood=col(0x5a4032), tile=col(0x2c3556), brass=col(0xb08a42), blk=col(0x17100f), L=[], Dr=[], i;
+  function bx(T,w,h,d,x,y,z,c,rx,rz){T.push([new THREE.BoxGeometry(w,h,d),M(x,y,z,rx||0,0,rz||0),c])}
+  /* post with braces and a stone at its foot */
+  bx(L,.1,1.12,.1,0,.56,0,wood); bx(L,.34,.06,.36,0,1.1,0,wood); [-1,1].forEach(function(s){bx(L,.045,.3,.05,s*.09,.97,0,wood,0,-s*.6)});
+  L.push([blob(.19,2,.24,1.5,4),M(0,.02,0,0,0,0,1,.5,1),col(0x55586a)],[blob(.1,1,.25,1.5,7),M(.17,.01,.1,0,0,0,1,.55,1),col(0x4a4d5e)]);
+  /* the box: five boards, open at the front, dark inside */
+  bx(L,.4,.025,.46,0,1.145,0,red); bx(L,.4,.025,.46,0,1.465,0,red); [-1,1].forEach(function(s){bx(L,.025,.34,.46,s*.1875,1.305,0,red)}); bx(L,.4,.34,.025,0,1.305,-.2175,red);
+  bx(L,.35,.295,.01,0,1.305,-.2,blk); bx(L,.35,.008,.4,0,1.162,0,blk); [-1,1].forEach(function(s){bx(L,.006,.295,.4,s*.172,1.305,0,blk)});
+  /* a little tiled roof, like the house */
+  [-1,1].forEach(function(s){for(i=0;i<4;i++)bx(L,.095,.022,.62,s*(.04+i*.075),1.625-i*.042+.012*(i%2),0,K2(tile,i),0,-s*.5);bx(L,.31,.018,.64,s*.148,1.556,0,redD,0,-s*.5)});
+  [-.222,.222].forEach(function(z){var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-.2,1.475,z,.2,1.475,z,0,1.6,z],3));g.computeVertexNormals();L.push([g,null,red])});
+  L.push([new THREE.CylinderGeometry(.022,.022,.68,10),M(0,1.645,0,Math.PI/2),tile]);[-1,1].forEach(function(s){L.push([new THREE.SphereGeometry(.03,10,8),M(0,1.645,s*.35),brass])});
+  /* the door, hinged on its left edge, with a letter slot and a brass knob */
+  bx(Dr,.352,.3,.02,.176,0,0,red); bx(Dr,.23,.032,.008,.176,.075,.011,blk); bx(Dr,.26,.014,.02,.176,.1,.012,brass); bx(Dr,.03,.3,.026,.015,0,0,redD);
+  Dr.push([new THREE.SphereGeometry(.019,10,8),M(.31,-.02,.026),brass]); [-.1,.1].forEach(function(y){bx(Dr,.07,.022,.006,.035,y,.013,brass)});
+  var hb=new THREE.Shape();hb.moveTo(0,-.05);hb.bezierCurveTo(-.085,.01,-.045,.06,0,.025);hb.bezierCurveTo(.045,.06,.085,.01,0,-.05);var hg=new THREE.ShapeGeometry(hb,12);Dr.push([hg,M(.16,-.045,.0115),col(0xf0c8a0)]);
+  /* the flag on its side: up while a letter is waiting */
+  var Fl=[]; bx(Fl,.012,.24,.02,0,.1,0,brass); bx(Fl,.012,.085,.14,0,.185,.06,col(0xe0a040));
+  var body=merge(L), door=merge(Dr), flag=merge(Fl), paint=worn(vmat({roughness:.62,side:THREE.DoubleSide})), paper=new THREE.PlaneGeometry(.3,.197);
   for(var k=0;k<count;k++){
     /* spread round the loop, midway between two lamps, clear of the wisteria tunnel */
     var slot=Math.round((.96+(count>1?k/(count-1)*.86:.43))*slots); while(inArch((slot%slots)/slots)||Math.abs((slot%slots)/slots-HU)<.7/slots)slot++;
-    var q=at((slot%slots)/slots), side=k%2?-1:1, x=q.x+q.nx*1.4*side, z=q.z+q.nz*1.4*side, ry=Math.atan2(q.nz*side,-q.nx*side);
-    var hx=x-q.nx*.4*side, hz=z-q.nz*.4*side, y=height(x,z);
-    var pm=new THREE.Mesh(post,vmat()); pm.position.set(x,y,z); pm.rotation.y=ry; pm.castShadow=true; noteGroup.add(pm);
-    var pap=new THREE.Mesh(paper,new THREE.MeshBasicMaterial({map:letterTex,side:THREE.DoubleSide})); pap.position.set(hx,y+1.83,hz);
-    /* face whoever comes along the path */
-    var face=Math.atan2(-q.tx,-q.tz)-side*.35; pap.rotation.y=face; noteGroup.add(pap);
-    var sp=function(c,w,h,o,yy){var s=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,color:c,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:o}));s.scale.set(w,h,1);s.position.set(hx-Math.sin(face)*.4,yy,hz-Math.cos(face)*.4);noteGroup.add(s);return s};
-    notes.push({x:x,z:z,hx:hx,hz:hz,face:face,paper:pap,glow:sp(0xff8fbd,2.3,2.3,.4,y+1.66),beam:sp(0xff9cc6,.7,11,.3,y+4.2),found:false,armed:true,lit:0});
+    var q=at((slot%slots)/slots), side=k%2?-1:1, x=q.x+q.nx*1.5*side, z=q.z+q.nz*1.5*side, y=height(x,z);
+    /* turned towards whoever comes along the path */
+    var face=Math.atan2(-q.tx-q.nx*side*.8,-q.tz-q.nz*side*.8), g=new THREE.Group(); g.position.set(x,y,z); g.rotation.set((k%3-1)*.02,face,(k%2?1:-1)*.018); noteGroup.add(g);
+    var put3=function(geo,m,px,py,pz){var o=new THREE.Mesh(geo,m);o.position.set(px,py,pz);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+    put3(body,paint,0,0,0); var dr=put3(door,paint,-.176,1.305,.222), fg=put3(flag,paint,.207,1.3,-.06);
+    var pap=new THREE.Mesh(paper,new THREE.MeshBasicMaterial({map:letterTex,side:THREE.DoubleSide,color:0x8f877e})); pap.position.set(0,1.27,.02); pap.rotation.x=-.18; g.add(pap);
+    var sp=function(c,w,h,o,px,py,pz){var s=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,color:c,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:o}));s.scale.set(w,h,1);s.position.set(px,py,pz);g.add(s);return s};
+    notes.push({x:x,z:z,hx:x,hz:z,y:y,g:g,door:dr,flag:fg,paper:pap,glow:sp(0xff8fbd,1.9,1.9,.3,0,1.35,-.1),beam:sp(0xff9cc6,.7,11,.3,0,4.6,0),inner:sp(0xffc880,.55,.4,0,0,1.31,.1),found:false,armed:true,lit:0,t:-1});
   }
 }
+function K2(c,i){var v=.85+.3*(i%2);return rgb(c.r*v,c.g*v,c.b*v)}
 function foundCount(){var n=0;for(var i=0;i<notes.length;i++)if(notes[i].found)n++;return n}
-function closeNote(){if(card){card=null;call('onItemClose')}if(noteOpen<0)return;noteOpen=-1;call('onNoteClose')}
-function updateNotes(dt){
-  for(var i=0;i<notes.length;i++){
-    var n=notes[i], dx=n.hx-P.x, dz=n.hz-P.z, d=Math.hypot(dx,dz);
-    if(!n.armed&&d>6)n.armed=true;
-    if(noteOpen===i&&d>4.6)closeNote();
-    if(noteOpen<0&&n.armed&&d<2.3&&!paused&&!(stroll&&n.found)){
-      n.armed=false; n.found=true; noteOpen=i;
-      if(AU)[0,4,7].forEach(function(p,k){AU.chime(PENTA[p],.06,2.6,k*.13)});
-      call('onNote',i,foundCount());
-    }
-    n.lit+=((n.found?1:0)-n.lit)*(1-Math.exp(-2*dt));
-    n.glow.material.color.setRGB(1,.56+.2*n.lit,.74-.34*n.lit); n.glow.material.opacity=.4-.12*n.lit+(still?0:.05*Math.sin(T*1.6+i));
-    n.beam.material.opacity=.3*(1-n.lit); n.paper.material.color.setScalar(.72-.1*n.lit);
-    if(!still){n.paper.rotation.z=Math.sin(T*1.1+i*1.9)*.07;n.paper.rotation.y=n.face+Math.sin(T*.7+i)*.12}
-  }
+function closeNote(){if(card){card=null;call('onItemClose')}if(noteOpen<0)return;noteOpen=-1;if(Math.abs(P.tpitch+.17)<.05)P.tpitch=0;call('onNoteClose')}
+var mailNear=-1, mailT=0, PV=new THREE.Vector3(), PQ=new THREE.Quaternion();
+/* the guide stops at a box until its letter has been read */
+function mailWaiting(){return mailNear>=0&&(notes[mailNear].t>=0||(!notes[mailNear].found&&Math.hypot(notes[mailNear].x-P.x,notes[mailNear].z-P.z)<2.05))}
+function openMail(i){
+  var n=notes[i]; if(!n||n.t>=0||noteOpen>=0||card)return;
+  if(!stroll)P.tyaw+=angd(Math.atan2(-(n.x-P.x),-(n.z-P.z)),P.tyaw); P.tpitch=-.17;
+  n.t=n.found?.9:0; n.paper.visible=true; focus=null; call('onFocus',null);
+  if(AU&&!n.found){AU.hit('bandpass',900,1.2,.16,.12,0);AU.hit('highpass',2600,.6,.05,.25,.1);AU.hit('highpass',4200,.5,.05,.2,.75);AU.chime(PENTA[2],.04,2,.5)}
 }
+function updateNotes(dt){
+  mailNear=-1; var nd=2.5;
+  for(var i=0;i<notes.length;i++){
+    var n=notes[i], d=Math.hypot(n.x-P.x,n.z-P.z);
+    if(d<nd){nd=d;mailNear=i}
+    if(noteOpen===i&&d>5)closeNote();
+    n.lit+=((n.found?1:0)-n.lit)*(1-Math.exp(-2*dt));
+    n.glow.material.opacity=(.3+(still?0:.06*Math.sin(T*1.6+i)))*(1-.75*n.lit); n.beam.material.opacity=.3*(1-n.lit);
+    if(n.t>=0){
+      /* door swings, the letter slides out, then comes up to be read */
+      n.t+=dt; var k=ss(0,.55,n.t), out=ss(.4,.95,n.t), fly=ss(.95,1.65,n.t);
+      n.door.rotation.y=-2.05*k-.12*Math.sin(n.t*9)*Math.max(0,.7-n.t)*k; n.inner.material.opacity=.2*k;
+      n.paper.position.set(0,1.27+.02*out,.02+.42*out); n.paper.rotation.set(-.18*(1-out)-.5*out*(1-fly),0,0); n.paper.scale.setScalar(1);
+      if(fly>0){
+        PV.set(0,-.06,-.62).applyQuaternion(camera.quaternion).add(camera.position); n.g.worldToLocal(PV); n.paper.position.lerp(PV,fly);
+        n.g.getWorldQuaternion(PQ).invert().multiply(camera.quaternion); n.paper.quaternion.slerp(PQ,fly);
+      }
+      if(n.t>=1.7){n.t=-1;n.paper.visible=false;if(!n.found){n.found=true;if(AU)[0,4,7].forEach(function(p,k){AU.chime(PENTA[p],.06,2.6,k*.13)})}noteOpen=i;call('onNote',i,foundCount())}
+    }
+    n.flag.rotation.x+=((n.found?1.45:0)-n.flag.rotation.x)*(1-Math.exp(-5*dt));
+    if(n.found&&n.t<0)n.inner.material.opacity=.2;
+  }
+  /* on a guided walk the box opens by itself after a moment */
+  if(stroll&&mailWaiting()&&notes[mailNear].t<0){mailT+=dt;if(mailT>2.2){mailT=0;openMail(mailNear)}}else mailT=0;
+}
+
+/* ---------- the fireworks deck ---------- */
+var deckNear=false, lightT=0, lookUp=0, moonDim=1, BASEFOG=new THREE.Color(0x0a1028);
+function lightFuse(){if(stage.state.t>=0)return;lightT=0;setStroll(false);lookUp=3.5;tune.on=house.state.spin=false;focus=null;call('onFocus',null);stage.start((opt.name||'').trim(),(opt.show.words||'').trim());call('onShow','start')}
+/* stop any bangs already booked when the garden is reset */
+function hush(){lightT=lookUp=0}
+function updateDeck(dt){
+  var st=stage.state; if(!st.on)return;
+  var near=stage.near(P.x,P.z); if(near!==deckNear){deckNear=near;call('onShow',near?'near':'leave')}
+  /* first the crackers on their frame, then the sky */
+  if(lookUp>0){var lv=stage.fuse(PV),le=1-Math.exp(-4*dt);lookUp-=dt;if(lookUp>0){P.tyaw+=angd(Math.atan2(-(lv.x-P.x),-(lv.z-P.z)),P.tyaw)*le;P.tpitch+=(Math.atan2(lv.y-P.fy-EYE,Math.hypot(lv.x-P.x,lv.z-P.z))-P.tpitch)*le}else{P.tyaw=P.yaw+angd(FACING,P.yaw);P.tpitch=innerWidth<innerHeight*.8?.5:.43}}
+  if(lightT>0&&near){lightT-=dt;if(lightT<=0)lightFuse()}
+  if(stage.update(dt,T,still,finaleSeen&&!st.seen&&st.t<0)==='end'){P.tpitch=.06;call('onShow','end')}
+  var f=st.flash; scene.fog.color.copy(BASEFOG); if(f>0){scene.fog.color.r+=st.tint[0]*f*.06;scene.fog.color.g+=st.tint[1]*f*.06;scene.fog.color.b+=st.tint[2]*f*.06}
+  hemi.intensity=.95+f*.8;
+  /* a cloud crosses the moon, so it does not outshine the name */
+  moonDim+=((st.t>=0?0:1)-moonDim)*Math.min(1,dt*.9); moon.material.opacity=moonDim; moonHalo.material.opacity=.45*moonDim;
+}
+
+/* ---------- photo walk: from picture to picture round the room ---------- */
+var tour=null;
+function startTour(){
+  var fr=house.state.items.filter(function(i){return i.type==='frame'}); if(!fr.length||!house.inside(P))return;
+  /* left to right along the back wall, then the wall by the gifts */
+  fr.sort(function(a,b){return (a.x>3.5?10+a.z:a.x+(a.y<1.7?.01:0))-(b.x>3.5?10+b.z:b.x+(b.y<1.7?.01:0))});
+  setStroll(false); closeNote(); go=null; tour={list:fr,i:-1,hold:0}; tourTo(0);
+}
+function tourTo(i){
+  if(!tour)return; if(i<0)i=0; if(i>=tour.list.length){endTour();P.tpitch=0;return}
+  var f=tour.list[i], side=f.x>3.5, st=side?[2.5,f.z+(f.z<0?-.35:.35)]:[Math.max(-2.85,Math.min(3.1,f.x)),-1.75], lx=-P.z, lz=P.x-HX, way=[];
+  if(side&&f.z>0&&lz<-.4)way=[[3.32,-1.5],[3.34,-.2]]; else if((!side||f.z<0)&&lx>2.2&&lz>-.3)way=[[3.34,-.2],[3.32,-1.5]];
+  else if(!side&&lz>0)way=[[f.x<0?-1.9:1.35,f.x<0?-.9:-1.9]]; else if(side&&f.z<0&&lz>0)way=[[3.1,.8],[3.34,-.2]];
+  tour.i=i; tour.way=way.concat([st]); tour.t=0; tour.at=false; tour.item=f; f.used=true;
+  call('onTour',{index:f.i,place:i,total:tour.list.length}); call('onLeft',unopened().length);
+}
+function endTour(){if(tour){tour=null;call('onTour',null)}}
 
 /* ---------- inside the house: what you are looking at, and opening it ---------- */
 var focus=null, card=null, cardFar=0, go=null, houseNear=false, tune={on:false,next:0,k:0};
@@ -793,9 +892,12 @@ function music(dt){
   var k=tune.k++, n=t.notes[k%t.notes.length]; if(n!==null)AU.chime(523.25*Math.pow(2,n/12),.05,1.7,0,AU.song);
   if(k%3===0)AU.chime(523.25*Math.pow(2,t.bass[Math.floor(k/6)%t.bass.length]/12),.045,2.4,0,AU.song);
 }
-function describe(it){return {type:it.type,index:it.i,lit:house.state.candles,playing:tune.on}}
+function describe(it){return {type:it.type,index:it.i,again:it.again,lit:house.state.candles,playing:tune.on}}
 function useItem(it){
-  if(!it)return; go=null; it.used=true;
+  if(!it)return; go=null;
+  if(it.type==='mail'){openMail(it.i);return}
+  if(it.type==='fuse'){lightFuse();return}
+  it.used=true;
   if(it.type==='gift'){house.openGift(it.i);if(AU)[0,2,4,7].forEach(function(n,k){AU.chime(PENTA[n]*1.5,.05,2,k*.07)});card=it;call('onItem',{type:'gift',index:it.i})}
   else if(it.type==='jar'){if(AU)AU.chime(PENTA[4]*2,.05,2);card=it;call('onItem',{type:'wish',index:house.nextWish()})}
   else if(it.type==='frame')call('onItem',{type:'frame',index:it.i});
@@ -809,29 +911,41 @@ function unopened(){
   return house.state.items.filter(function(it){return !it.used&&it.type!=='record'}).sort(function(a,b){
     var d=function(it){var v=house.world(it,V1);return Math.hypot(v.x-P.x,v.z-P.z)};return d(a)-d(b)});
 }
-function showNext(){var it=unopened()[0];if(it&&house.inside(P)&&!card){setStroll(false);go={it:it,t:0}}}
-function aim(it,ease){
-  var v=house.world(it,V1), dx=v.x-P.x, dz=v.z-P.z;
+function showNext(){var it=unopened()[0];if(it&&house.inside(P)&&!card){setStroll(false);endTour();go={it:it,t:0}}}
+function aim(it,ease,low){
+  var v=house.world(it,V1);v.y-=low||0;
+  var dx=v.x-P.x, dz=v.z-P.z;
   P.tyaw+=angd(Math.atan2(-dx,-dz),P.tyaw)*ease; P.tpitch+=(Math.atan2(v.y-(P.fy+EYE),Math.hypot(dx,dz))-P.tpitch)*ease;
 }
 /* tap something across the room: walk towards it, look at it, open it */
 function pick(px,py){
+  function hit(x,y,z){V1.set(x,y,z).project(camera);return V1.z<1&&Math.hypot((V1.x+1)/2*innerWidth-px,(1-V1.y)/2*innerHeight-py)<95}
+  if(mailNear>=0&&noteOpen<0&&hit(notes[mailNear].x,notes[mailNear].y+1.3,notes[mailNear].z)){openMail(mailNear);return}
+  if(deckNear&&stage.state.t<0){var fv=stage.fuse(PV);if(hit(fv.x,fv.y,fv.z)){lightFuse();return}}
+  if(tour)return;
   if(!house.inside(P)||!house.state.entered||card)return;
   var best=null,bd=76;
   house.state.items.forEach(function(it){var v=house.world(it,V1).project(camera);if(v.z>1)return;var d=Math.hypot((v.x+1)/2*innerWidth-px,(1-v.y)/2*innerHeight-py);if(d<bd){bd=d;best=it}});
   if(best){setStroll(false);go={it:best,t:0}}
 }
+function updateFocus(){
+  var st=house.state, f=null;
+  if(!paused&&!card&&!go&&!tour&&noteOpen<0){
+    if(mailNear>=0&&notes[mailNear].t<0&&(!stroll||!notes[mailNear].found))f={type:'mail',i:mailNear,again:notes[mailNear].found};
+    else if(deckNear&&!stroll&&stage.state.t<0)f={type:'fuse',i:0,again:stage.state.seen};
+    else if(st.on&&!stroll&&st.entered&&st.light>.6&&house.inside(P)){
+      var bs=1e9, fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw);
+      st.items.forEach(function(it){var v=house.world(it,V1),dx=v.x-P.x,dz=v.z-P.z,d=Math.hypot(dx,dz);if(d>it.reach)return;var a=Math.acos(Math.max(-1,Math.min(1,(dx*fx+dz*fz)/(d||1))));if(a>.75)return;var sc=d*.5+a*2;if(sc<bs){bs=sc;f=it}});
+    }
+  }
+  var key=f?f.type+f.i+st.candles+tune.on+(f.again||''):''; if(key!==(focus?focus.key:'')){focus=f?{it:f,key:key}:null;call('onFocus',f?describe(f):null)}
+}
 function updateHouse(dt){
   var ev=house.update(dt,T,P,still), st=house.state; music(dt); if(!st.on)return;
+  st.fly.forEach(function(b){b.visible=!tour});   /* balloons step aside for the photos */
   if(ev==='open'&&AU){AU.step(0,5);AU.chime(PENTA[0],.04,2.4,.2)}
   if(ev==='surprise'){if(AU)[0,2,4,5,7,5,7].forEach(function(n,k){AU.chime(PENTA[n]*2,.06,2.6,.15+k*.11)});call('onHouse','surprise');call('onLeft',unopened().length);if(opt.house.tune){tune.on=st.spin=true;tune.next=2.4;tune.k=0}}
   var near=house.floor(P.x,P.z)!==null; if(near!==houseNear){houseNear=near;call('onHouse',near?'near':'leave')}
-  var f=null;
-  if(!paused&&!stroll&&!card&&!go&&st.entered&&st.light>.6&&house.inside(P)){
-    var bs=1e9, fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw);
-    st.items.forEach(function(it){var v=house.world(it,V1),dx=v.x-P.x,dz=v.z-P.z,d=Math.hypot(dx,dz);if(d>it.reach)return;var a=Math.acos(Math.max(-1,Math.min(1,(dx*fx+dz*fz)/(d||1))));if(a>.75)return;var sc=d*.5+a*2;if(sc<bs){bs=sc;f=it}});
-  }
-  var key=f?f.type+f.i+st.candles+tune.on:''; if(key!==(focus?focus.key:'')){focus=f?{it:f,key:key}:null;call('onFocus',f?describe(f):null)}
   if(card){var c=house.world(card,V1);var cd=Math.hypot(c.x-P.x,c.z-P.z);if(!cardFar)cardFar=Math.max(4.2,cd+1.2);if(cd>cardFar)closeNote()}else cardFar=0
 }
 
@@ -907,7 +1021,7 @@ listen(cv,'pointerdown',function(e){
     if(e.clientX<innerWidth*.45&&joy.id===null){joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.x=joy.y=0;
       if(opt.stick){opt.stick.style.left=e.clientX+'px';opt.stick.style.top=e.clientY+'px';opt.knob.style.transform='';opt.stick.style.display='block'}return}
   }
-  if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;if(e.pointerType==='mouse')lock()}
+  if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;if(e.pointerType==='mouse'&&!tour)lock()}
 });
 listen(window,'pointermove',function(e){
   if(paused)return;
@@ -928,7 +1042,7 @@ listen(window,'pointerup',up); listen(window,'pointercancel',up);
 listen(document,'visibilitychange',function(){if(AU){if(document.hidden)AU.ctx.suspend();else AU.ctx.resume()}});
 
 /* ---------- loop ---------- */
-function resize(){var w=innerWidth,h=innerHeight;renderer.setPixelRatio(DPR);renderer.setSize(w,h,false);if(composer){composer.setPixelRatio(DPR);composer.setSize(w,h)}camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){var w=innerWidth,h=innerHeight;renderer.setPixelRatio(DPR);renderer.setSize(w,h,false);if(composer){composer.setPixelRatio(DPR);composer.setSize(w,h)}camera.aspect=w/h;camera.updateProjectionMatrix();stage.resize(h*DPR,camera.fov)}
 listen(window,'resize',resize); resize();
 /* slow device: draw fewer pixels rather than stutter */
 var slowMs=0, slowN=0;
@@ -949,16 +1063,21 @@ function frame(now){
     if(keys.KeyD)s+=1; if(keys.KeyA)s-=1;
     f-=joy.y; s+=joy.x;
     var m=Math.hypot(f,s); if(m>1){f/=m;s/=m}
-    if(m>.01){go=null;if(stroll)setStroll(false)}
+    if(m>.01){go=null;endTour();if(stroll)setStroll(false)}
     if(stroll){
       guideStep(dt);
       if(keys.ArrowLeft)soff+=dt*1.6; if(keys.ArrowRight)soff-=dt*1.6;
       P.tyaw=sy+soff;
     }else{
       if(keys.ArrowLeft)P.tyaw+=dt*1.9; if(keys.ArrowRight)P.tyaw-=dt*1.9;
-      var sp=keys.ShiftLeft||keys.ShiftRight?6.2:3, wx=(-sn*f+cs*s)*sp, wz=(-cs*f-sn*s)*sp;
+      var sp=Math.min(7,(keys.ShiftLeft||keys.ShiftRight?6.2:3)*speedUp), wx=(-sn*f+cs*s)*sp, wz=(-cs*f-sn*s)*sp;
       if(go){var st=house.stand(go.it),gx=st.x-P.x,gz=st.z-P.z,gd=Math.hypot(gx,gz);go.t+=dt;aim(go.it,1-Math.exp(-5*dt));
         if(gd<.2||go.t>2.6){wx=wz=0;if(go.t>.7)useItem(go.it)}else{wx=gx/gd*2.4;wz=gz/gd*2.4;m=1}}
+      if(tour){var w=tour.way[0],wx0=HX+w[1]-P.x,wz0=-w[0]-P.z,wd=Math.hypot(wx0,wz0);tour.t+=dt;
+        if(wd<(tour.way.length>1?.35:.08)||tour.t>4){if(tour.way.length>1){tour.way.shift();tour.t=0}else{tour.at=true;wx=wz=0}}
+        if(!tour.at){var ts=Math.min(2.2*speedUp,wd*4);wx=wx0/wd*ts;wz=wz0/wd*ts;m=1}
+        if(tour.way.length<2)aim(tour.item,1-Math.exp(-4*dt),.24);else P.tyaw+=angd(Math.atan2(-wx0,-wz0),P.tyaw)*(1-Math.exp(-3*dt));
+        if(tour.at&&!paused){tour.hold+=dt;if(tour.hold>4.6/Math.sqrt(speedUp)){tour.hold=0;tourTo(tour.i+1)}}else tour.hold=0}
       var k=1-Math.exp(-(P.ground?(m>.01?9:12):1.5)*dt);
       P.vx+=(wx-P.vx)*k; P.vz+=(wz-P.vz)*k;
       var nx=P.x+P.vx*dt; if(okGround(nx,P.z))P.x=nx; else P.vx=0;
@@ -977,7 +1096,7 @@ function frame(now){
   dip*=Math.exp(-8*dt);
   var amp=still?0:Math.min(1,speed/3), bob=Math.sin(stride)*.03*amp, sway=Math.cos(stride*.5)*.016*amp;
   roll+=((still?0:-(P.vx*cs-P.vz*sn)*.006+sway*.25)-roll)*(1-Math.exp(-8*dt));
-  var tf=baseFov()+(innerWidth<innerHeight*.8&&house.inside(P)?16:0)+(still?0:7*ss(3.3,6,speed)); if(Math.abs(tf-fov)>.02){fov+=(tf-fov)*(1-Math.exp(-5*dt));camera.fov=fov;camera.updateProjectionMatrix()}
+  var tf=baseFov()+(innerWidth<innerHeight*.8&&house.inside(P)?16:0)+(tour&&tour.at?-14:0)+(mailNear>=0&&(notes[mailNear].t>=0||noteOpen===mailNear)?-12:0)+(still?0:7*ss(3.3,6,speed)); if(Math.abs(tf-fov)>.02){fov+=(tf-fov)*(1-Math.exp(-5*dt));camera.fov=fov;camera.updateProjectionMatrix();stage.resize(innerHeight*DPR,fov)}
   camera.position.set(P.x+cs*sway,P.fy+EYE+bob-dip+(still?0:Math.sin(T*1.2)*.006),P.z-sn*sway); camera.rotation.set(P.pitch,P.yaw,roll);
   if(P.ground)uP.value.set(P.x,P.fy,P.z); else uP.value.set(999,0,999);
   if(started)uC.value.set(P.x,P.fy,P.z);
@@ -1003,7 +1122,7 @@ function frame(now){
     /* ripples: koi surfacing, petals landing */
     ripT-=dt; if(ripT<=0&&water){ripT=.7+Math.random()*1.3; if(Math.random()<.5){var kk=koiData[Math.floor(Math.random()*koiData.length)];ripple(Math.cos(kk.a)*kk.r,Math.sin(kk.a)*kk.r)}else{var ra=Math.random()*6.28,rr2=5+Math.random()*8.5;ripple(Math.cos(ra)*rr2,Math.sin(ra)*rr2)}}
     if(T>islandCool&&P.x*P.x+P.z*P.z<3.3*3.3){islandCool=T+50;islandMoment();if(!finaleSeen){finaleSeen=true;letterT=2.6}}
-    updateNotes(dt); updateHouse(dt);
+    updateNotes(dt); updateHouse(dt); updateDeck(dt); updateFocus();
     if(letterT>0){letterT-=dt;if(letterT<=0)call('onLetter')}
   }
   if(water)water.material.uniforms.uT.value=T;
@@ -1079,7 +1198,7 @@ function frame(now){
   if(composer)composer.render(); else renderer.render(scene,camera);
   rafId=requestAnimationFrame(frame);
 }
-setHouse(opt.house); buildNotes(opt.noteCount);
+setHouse(opt.house); setShow(opt.show); buildNotes(opt.noteCount);
 rafId=requestAnimationFrame(frame);
 
 function place(x,z,yaw,pitch){P.x=x;P.z=z;P.fy=groundY(x,z);P.vx=P.vz=P.vy=0;P.ground=true;P.yaw=P.tyaw=yaw;P.pitch=P.tpitch=pitch}
@@ -1090,7 +1209,7 @@ return {
   /* back to the first stone, every note sealed again */
   reset:function(next){
     if(next)Object.assign(opt,next);
-    setStroll(false); letGo(); freeSkyName(); setHouse(opt.house); buildNotes(opt.noteCount); finaleSeen=false; letterT=0; islandCool=0; guide.gone=0; su=U0; started=false; paused=false;
+    setStroll(false); letGo(); freeSkyName(); setHouse(opt.house); setShow(opt.show); buildNotes(opt.noteCount); finaleSeen=false; letterT=0; islandCool=0; guide.gone=0; su=U0; started=false; paused=false;
     place(s0.x,s0.z,y0,.02);
   },
   setStroll:setStroll, setMuted:setMuted, setPaused:setPaused, jump:jump, closeNote:closeNote, showName:showName, place:place,
@@ -1098,6 +1217,12 @@ return {
   use:function(){if(focus)useItem(focus.it)},
   /* walk to the next thing that has not been opened */
   showNext:showNext,
+  /* photo walk: start, step through with tourTo(place), or stop */
+  startTour:startTour, tourTo:function(i){if(tour){tour.hold=0;tourTo(i)}}, endTour:endTour,
+  /* 1 is a walk, 2 is twice as fast */
+  setSpeed:function(k){speedUp=k},
+  /* on-screen arrows: 'up', 'down', 'left' or 'right', held or let go */
+  press:function(dir,on){keys[{up:'KeyW',down:'KeyS',left:'ArrowLeft',right:'ArrowRight'}[dir]]=on},
   /* hang a photo once it has loaded */
   setPhoto:function(i,img){house.setPhoto(i,img)},
   dispose:function(){

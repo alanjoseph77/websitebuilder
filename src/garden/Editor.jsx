@@ -13,7 +13,7 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
   const [busy, setBusy] = useState(false)
   const [links, setLinks] = useState(() => madeLinks('walk'))
   const nameField = useRef(null)
-  const { house } = draft
+  const { house, show } = draft
 
   const set = (patch) => { setDraft((d) => tidy({ ...d, ...patch })); setStatus(''); setLink('') }
   const setHouse = (patch) => setDraft((d) => { setStatus(''); setLink(''); return tidy({ ...d, house: { ...d.house, ...patch } }) })
@@ -28,7 +28,7 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
       if (k === 'frames' && photos.some(Boolean)) return
       if (same(house[k], old.house[k])) h[k] = next.house[k]
     })
-    set({ kind, notes: same(draft.notes, old.notes) ? next.notes : draft.notes, letter: draft.letter === old.letter ? next.letter : draft.letter, house: h })
+    set({ kind, notes: same(draft.notes, old.notes) ? next.notes : draft.notes, letter: draft.letter === old.letter ? next.letter : draft.letter, house: h, show: same(show, old.show) ? next.show : show })
   }
 
   const setPhoto = (i, value) => setPhotos((p) => { const n = house.frames.map((_, k) => p[k] || null); n[i] = value; return n })
@@ -140,6 +140,15 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
 
       <Part title="The letter under the blossom tree" detail={draft.letter.trim() ? 'Written' : 'Empty'}>
         <textarea aria-label="Letter" rows={8} value={draft.letter} maxLength={LIMITS.letter} onChange={(e) => set({ letter: e.target.value })} />
+      </Part>
+
+      <Part title="Fireworks" detail={show.on ? 'On' : 'Off'} open>
+        <label className="gd-check"><input type="checkbox" checked={show.on} onChange={(e) => set({ show: { ...show, on: e.target.checked } })} /> End with Japanese fireworks over the pond</label>
+        {show.on && (
+          <label>Words in the sky, before their name
+            <input value={show.words} maxLength={LIMITS.words} autoComplete="off" onChange={(e) => set({ show: { ...show, words: e.target.value } })} />
+          </label>
+        )}
       </Part>
 
       <div className="gd-actions">

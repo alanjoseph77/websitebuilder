@@ -1,17 +1,17 @@
 import React from 'react'
-import { ArrowRight, Cake, Disc3, Gift, Heart, Image as ImageIcon, Mail, Share2, Sparkles } from 'lucide-react'
+import { ArrowRight, Disc3, Gift, Heart, Image as ImageIcon, Mail, PartyPopper, Share2, Sparkles } from 'lucide-react'
 
 const FEATURES = [
-  [Mail, 'Notes on the path', 'Up to six sealed letters hang beside the path. Each one opens as they walk up to it.'],
+  [Mail, 'Letter boxes on the path', 'Up to six red letter boxes. The door swings open and your note slides out.'],
   [Sparkles, 'The surprise', 'The house waits in the dark. They step in, the lights come on and confetti falls.'],
-  [Gift, 'Gifts to open', 'Up to three wrapped boxes with lids that lift, and your own message inside each.'],
-  [Cake, 'Candles to blow out', 'Put a cake, a vase of flowers or a cluster of candles on the table.'],
-  [ImageIcon, 'Pictures on the walls', 'Hang up to eight pictures with captions. They tap one to see it up close.'],
+  [Gift, 'Gifts and cake', 'Up to three boxes with your message inside, and candles to blow out.'],
+  [ImageIcon, 'Pictures on the walls', 'Hang up to eight pictures with captions. A photo walk takes them past every one.'],
   [Disc3, 'Music and wishes', 'A record player with three soft tunes, and a jar of wishes to pick from.'],
-  [Heart, 'Your letter, their name', 'Your last letter opens under the blossom tree. Then their name lights up the sky.'],
+  [Heart, 'Your letter', 'The last one opens under the blossom tree, across the red bridge.'],
+  [PartyPopper, 'Japanese fireworks', 'They light the firecrackers, look up, and their name bursts open in the sky.'],
   [Share2, 'One link to send', 'Share it on WhatsApp or anywhere else. Malayalam, Hindi and emoji all work.'],
 ]
-const KEYS = [['W A S D', 'Walk'], ['Drag', 'Look around'], ['F', 'Guide me'], ['E', 'Open'], ['Space', 'Jump'], ['M', 'Mute'], ['Phone', 'Left thumb walks, right thumb looks']]
+const KEYS = [['W A S D', 'Walk'], ['Drag', 'Look around'], ['F', 'Guide me'], ['E', 'Open'], ['Space', 'Jump'], ['M', 'Mute'], ['Phone', 'Hold the arrows to walk, drag to look']]
 
 const CSS = `
   .sw-section { background: #070b1f; color: #f1ecf7; border-top: 1px solid rgba(255,255,255,0.06); }
@@ -34,7 +34,7 @@ const CSS = `
   .sw-steps li + li { padding-left: 32px; border-left: 1px solid rgba(241,236,247,0.16); }
   .sw-steps h3 { font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0 0 8px; }
   .sw-steps p { font-size: 0.98rem; line-height: 1.6; color: #b4b7cf; margin: 0; max-width: 38ch; }
-  .sw-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 88px; }
+  .sw-scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 88px; }
   .sw-scenes figure { margin: 0; }
   .sw-scenes img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 16px; }
   .sw-scenes figcaption { margin-top: 14px; font-size: 0.98rem; line-height: 1.6; color: #b4b7cf; }
@@ -80,7 +80,7 @@ export default function SurpriseWalkSection({ onOpen }) {
             <h2 id="sw-title">A surprise walk for your favourite person</h2>
             <p>
               Hide notes along a lantern-lit garden path. They follow the lights to a little house, where the doors
-              slide open on a room full of surprises. Then your letter, and their name glowing in the night sky.
+              slide open on a room full of surprises. Then your letter, and fireworks that spell their name.
             </p>
             <div className="sw-btns">
               <button type="button" className="sw-make" onClick={() => onOpen(true)}>Make a surprise walk <ArrowRight size={18} /></button>
@@ -105,8 +105,12 @@ export default function SurpriseWalkSection({ onOpen }) {
             <figcaption><strong>The little house</strong>Pick a birthday, love, friends or family room and make it theirs.</figcaption>
           </figure>
           <figure>
+            <img src="/assets/img/garden_fireworks.jpg" width="1200" height="750" loading="lazy" alt="Fireworks over the pond and blossom tree, with the name Meera spelled out in sparks" />
+            <figcaption><strong>The fireworks</strong>A hanabi show from the deck by the pond, ending with their name.</figcaption>
+          </figure>
+          <figure>
             <img src="/assets/img/garden_tree.jpg" width="1200" height="750" loading="lazy" alt="A red bridge leading over a pond to a glowing pink blossom tree under the stars" />
-            <figcaption><strong>The blossom tree</strong>The walk ends across the bridge, where your letter is waiting.</figcaption>
+            <figcaption><strong>The blossom tree</strong>Across the bridge, where your letter is waiting.</figcaption>
           </figure>
         </div>
 

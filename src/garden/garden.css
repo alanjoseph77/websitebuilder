@@ -67,6 +67,24 @@
 .gd-letter p.gd-sign{font-style:italic;font-weight:300;font-size:22px}
 .gd-letter button{align-self:center;margin-top:6px}
 
+.gd-quiet{opacity:0;transition:opacity 1s}
+.gd-quiet *{pointer-events:none!important}
+.gd-ctl{display:flex;align-items:flex-end;justify-content:center;gap:14px;width:100%}
+/* phones: arrows under the left thumb, everything else under the right */
+.gd-touch .gd-ctl{justify-content:space-between}
+.gd-touch .gd-ctl>.gd-row{justify-content:flex-end;align-content:flex-end;flex:1}
+.gd-pad{flex:none;pointer-events:auto;display:grid;grid-template:repeat(2,56px)/repeat(3,56px);gap:5px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.gd-pad button{background:var(--panel);border:1px solid var(--line);border-radius:16px;display:grid;place-items:center;touch-action:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.gd-pad button:active{background:var(--lamp);border-color:var(--lamp);color:#2a1a04}
+.gd-pad svg{width:24px;height:24px;fill:currentColor}
+.gd-pad .gd-up{grid-area:1/2}.gd-pad .gd-left{grid-area:2/1}.gd-pad .gd-down{grid-area:2/2}.gd-pad .gd-right{grid-area:2/3}
+.gd-pad .gd-left svg{transform:rotate(-90deg)}.gd-pad .gd-down svg{transform:rotate(180deg)}.gd-pad .gd-right svg{transform:rotate(90deg)}
+.gd-tour{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 18px 14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.gd-hint[hidden]{display:none}
+@media (min-width:641px){.gd-tour{flex-direction:row;gap:22px}}
+.gd-tour p{font:italic 300 21px/1.3 var(--display);color:#fff7ec;text-align:center;overflow-wrap:anywhere}
+.gd-tour small{display:block;font:500 13px/1.4 var(--body);color:var(--dim);margin-top:2px}
+
 /* in the house */
 .gd-act{pointer-events:auto}
 .gd-act kbd{margin-left:6px;color:#2a1a04;background:rgba(42,26,4,.1);border-color:rgba(42,26,4,.35)}
@@ -120,12 +138,15 @@
   .gd-top .gd-pill{padding:8px 13px;font-size:13.5px}
   .gd-chip strong{font-size:18px}
   .gd-note p{font-size:17.5px}
+  .gd-touch .gd-pill{padding:8px 13px;font-size:14px}
   .gd-pic{grid-template-columns:62px minmax(0,1fr)}
   .gd-pic>img{width:62px;height:54px}
   .gd-picrow{gap:4px 9px}
 }
 @media (max-height:460px){
   .gd-hint,.gd-keys,.gd-moon{display:none}
+  .gd-pad{grid-template:repeat(2,46px)/repeat(3,46px)}
+  .gd-tour{flex-direction:row}
   .gd-low{bottom:calc(10px + var(--sb))}
   .gd-note{padding:12px 18px;flex-direction:row;text-align:left;width:min(600px,100%)}
   .gd-note p{font-size:16px;flex:1}

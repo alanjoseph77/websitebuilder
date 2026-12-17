@@ -13,6 +13,8 @@ const isTouch = () => window.matchMedia('(pointer:coarse)').matches
 const roomOf = ({ house }) => ({ ...house, gifts: house.gifts.length, wishes: house.wishes.length, frames: house.frames.map((f) => ({ art: f.art, img: null })) })
 
 const ACTIONS = {
+  mail: (f) => (f.again ? 'Read it again' : 'Open the letter box'),
+  fuse: (f) => (f.again ? 'Light them again' : 'Light the firecrackers'),
   gift: () => 'Open the gift',
   jar: () => 'Pick a wish',
   frame: () => 'Look closer',
@@ -72,6 +74,11 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
   const [inside, setInside] = useState(false)
   const [left, setLeft] = useState(0)          // surprises in the house still unopened
   const [surprise, setSurprise] = useState(false)
+  const [tour, setTour] = useState(null)       // the photo walk: { index, place, total }
+  const [fast, setFast] = useState(false)
+  const [showing, setShowing] = useState(false) // fireworks in the sky right now
+  const [shown, setShown] = useState(false)
+  const [atDeck, setAtDeck] = useState(false)
   const walkRef = useRef(walk)
   walkRef.current = walk
   const [finished, setFinished] = useState(false)
@@ -91,6 +98,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
       name: walk.to,
       noteCount: walk.notes.length,
       house: roomOf(walk),
+      show: walk.show,
       stick: stick.current,
       knob: knob.current,
       on: {
@@ -112,6 +120,12 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
         },
         onItemClose: () => setCard(null),
         onLeft: setLeft,
+        onTour: setTour,
+        onShow: (what) => {
+          if (what === 'start') setShowing(true)
+          else if (what === 'end') { setShowing(false); setShown(true) }
+          else setAtDeck(what === 'near')
+        },
       },
     })
     if (!g) { setFailed(true); return undefined }
@@ -153,9 +167,10 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
 
   // back to the first stone with every note sealed again
   const rewind = () => {
-    garden.current?.reset({ name: walk.to, noteCount: walk.notes.length, house: roomOf(walk) })
+    garden.current?.reset({ name: walk.to, noteCount: walk.notes.length, house: roomOf(walk), show: walk.show })
     hung.current = []
     setFocus(null); setCard(null); setFrame(-1); setAtHouse(false); setInside(false); setSurprise(false)
+    setTour(null); setShowing(false); setShown(false); setAtDeck(false)
     setWalking(false); setNote(-1); setFound(0); setLetter(false); setFinished(false)
   }
   const openEditor = () => { rewind(); setPreview(false); setEditing(true) }
@@ -171,7 +186,10 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
   const closeFrame = () => { setFrame(-1); garden.current.setPaused(false) }
 
   const total = walk.notes.length
-  const progress = atHouse ? (inside ? (left ? 'Look around, everything opens' : 'You found everything here') : 'Something is waiting inside') : finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like')
+  const toDeck = walk.show.on && finished && !shown
+  const changeSpeed = () => { garden.current.setSpeed(fast ? 1 : 2); setFast(!fast) }
+  const guideLabel = stroll ? 'Stop guiding' : atHouse ? 'Continue the walk' : toDeck && !atDeck ? 'Take me to the fireworks' : 'Guide me'
+  const progress = atDeck && !shown ? 'Light the firecrackers, then look up' : toDeck ? 'One more surprise, over the bridge' : atHouse ? (inside ? (left ? 'Look around, everything opens' : 'You found everything here') : 'Something is waiting inside') : finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like')
     : found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'} found`
     : 'Look for the blossom tree, over the bridge'
 
@@ -183,7 +201,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
 
       {walking && (
         <>
-          <header className="gd-top">
+          <header className={`gd-top${showing ? ' gd-quiet' : ''}`}>
             <div className="gd-chip" aria-live="polite">
               <strong>{walk.to ? `For ${walk.to}` : 'Night Garden Path'}</strong>
               <span>{progress}</span>
@@ -197,7 +215,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
             </div>
           </header>
 
-          <footer className="gd-low">
+          <footer className={`gd-low${touch ? ' gd-touch' : ''}${showing ? ' gd-quiet' : ''}`}>
             {note >= 0 && walk.notes[note] && (
               <NoteCard key={note} text={walk.notes[note]} touch={touch} onClose={() => garden.current.closeNote()} />
             )}
@@ -207,21 +225,34 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
                 {ACTIONS[focus.type](focus)} {!touch && <kbd>E</kbd>}
               </button>
             )}
-            <div className="gd-row">
-              <button type="button" className="gd-pill" aria-pressed={stroll} onClick={(e) => { garden.current.setStroll(!stroll); e.currentTarget.blur() }}>
-                {stroll ? 'Stop guiding' : atHouse ? 'Continue the walk' : 'Guide me'}
-              </button>
-              {atHouse && inside && left > 0 && !card && (
-                <button type="button" className="gd-pill" onClick={(e) => { garden.current.showNext(); e.currentTarget.blur() }}>Show me something</button>
-              )}
-              {touch && !atHouse && <button type="button" className="gd-pill" onClick={(e) => { garden.current.jump(); e.currentTarget.blur() }}>Jump</button>}
-              <button type="button" className="gd-pill" onClick={(e) => { garden.current.setMuted(!muted); e.currentTarget.blur() }}>
-                {muted ? 'Sound off' : 'Sound on'}
-              </button>
+            {tour && frame < 0 && (
+              <div className="gd-tour" role="status">
+                <p>{walk.house.frames[tour.index].caption || 'Picture'}<small>{tour.place + 1} of {tour.total}</small></p>
+                <div className="gd-row">
+                  <button type="button" className="gd-pill" disabled={!tour.place} onClick={() => garden.current.tourTo(tour.place - 1)}>Back</button>
+                  <button type="button" className="gd-pill" onClick={() => { garden.current.setPaused(true); setFrame(tour.index) }}>Larger</button>
+                  <button type="button" className="gd-pill" onClick={() => garden.current.tourTo(tour.place + 1)}>{tour.place + 1 < tour.total ? 'Next' : 'Finish'}</button>
+                </div>
+              </div>
+            )}
+            <div className="gd-ctl">
+              {touch && <Pad press={(dir, on) => garden.current?.press(dir, on)} />}
+              <div className="gd-row">
+                <button type="button" className="gd-pill" aria-pressed={stroll} onClick={(e) => { garden.current.setStroll(!stroll); e.currentTarget.blur() }}>{guideLabel}</button>
+                {atHouse && inside && walk.house.frames.length > 0 && (
+                  <button type="button" className="gd-pill" aria-pressed={Boolean(tour)} onClick={(e) => { if (tour) garden.current.endTour(); else garden.current.startTour(); e.currentTarget.blur() }}>{tour ? 'Stop photo walk' : 'Photo walk'}</button>
+                )}
+                {atHouse && inside && left > 0 && !card && !tour && (
+                  <button type="button" className="gd-pill" onClick={(e) => { garden.current.showNext(); e.currentTarget.blur() }}>Show me something</button>
+                )}
+                <button type="button" className="gd-pill" aria-pressed={fast} aria-label="Walk twice as fast" onClick={(e) => { changeSpeed(); e.currentTarget.blur() }}>2x speed</button>
+                {touch && !atHouse && <button type="button" className="gd-pill" onClick={(e) => { garden.current.jump(); e.currentTarget.blur() }}>Jump</button>}
+                <button type="button" className="gd-pill" onClick={(e) => { garden.current.setMuted(!muted); e.currentTarget.blur() }}>{muted ? 'Sound off' : 'Sound on'}</button>
+              </div>
             </div>
-            <p className="gd-hint">
+            <p className="gd-hint" hidden={Boolean(tour)}>
               {atHouse ? (touch ? 'Tap the gifts, the pictures, or anything else.' : 'Click the gifts, the pictures or anything else. E opens what you look at.')
-                : touch ? 'Left thumb walks. Right thumb looks.' : 'WASD walks, drag or click to look, Space jumps. Esc frees the cursor.'}
+                : touch ? 'Hold the arrows to walk. Drag anywhere to look.' : 'WASD walks, drag or click to look, Space jumps. Esc frees the cursor.'}
             </p>
           </footer>
         </>
@@ -255,8 +286,8 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
   else if (gift) {
     const who = walk.from || 'Someone'
     line = walk.house.on
-      ? `${who} left notes for you in this garden, and something is waiting in the little house. Follow the pink lights.`
-      : `${who} left notes for you in this garden. Follow the pink lights, then cross the bridge to the blossom tree.`
+      ? `${who} left notes for you in this garden, and something is waiting in the little house. Follow the pink lights to each letter box.`
+      : `${who} left notes for you in this garden. Follow the pink lights to each letter box, then cross the bridge to the blossom tree.`
   }
 
   return (
@@ -285,6 +316,26 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
       )}
       <button type="button" className="gd-link" onClick={onExit}>{exitLabel}</button>
     </section>
+  )
+}
+
+/** Arrows to hold on a phone: forward, back and turn. */
+function Pad({ press }) {
+  const hold = (dir) => ({
+    onPointerDown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); press(dir, true) },
+    onPointerUp: () => press(dir, false),
+    onPointerCancel: () => press(dir, false),
+    onLostPointerCapture: () => press(dir, false),
+    onContextMenu: (e) => e.preventDefault(),
+  })
+  // letting go of everything if the pad disappears mid-press
+  useEffect(() => () => ['up', 'down', 'left', 'right'].forEach((d) => press(d, false)), []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="gd-pad" role="group" aria-label="Walk">
+      {[['up', 'Walk forward'], ['left', 'Turn left'], ['down', 'Walk back'], ['right', 'Turn right']].map(([dir, name]) => (
+        <button key={dir} type="button" className={`gd-${dir}`} aria-label={name} {...hold(dir)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l7 9H5z" /></svg></button>
+      ))}
+    </div>
   )
 }
 
