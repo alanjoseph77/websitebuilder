@@ -6,14 +6,15 @@ import './museum.css'
  * Full-screen 3D celebration museum (wedding, birthday, mother-to-be).
  * Props:
  *   onExit — called when the visitor taps "Back to site".
+ *   shared — a museum opened from a link ({ id, key, data, photos }); leave empty for your own.
  */
-export default function Museum({ onExit }) {
+export default function Museum({ onExit, shared }) {
   const ref = useRef(null)
   const exitRef = useRef(onExit)
   exitRef.current = onExit
 
   useEffect(() => {
-    const dispose = startMuseum(ref.current, { onExit: () => exitRef.current && exitRef.current() })
+    const dispose = startMuseum(ref.current, { shared, onExit: () => exitRef.current && exitRef.current() })
     return () => dispose()
   }, [])
 

@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Shared surprises. Everything stored here is sealed in the sender's browser;
+// these rules limit what can be written and keep anyone from browsing the list.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function sealed(max) {
+      return request.resource.data.data is bytes
+        && request.resource.data.data.size() > 28
+        && request.resource.data.data.size() <= max;
+    }
+    function newShare(max) {
+      return request.resource.data.keys().hasOnly(['data', 'owner'])
+        && request.resource.data.owner is string
+        && request.resource.data.owner.size() == 64
+        && sealed(max);
+    }
+    // only the person who made it knows the secret behind `owner`, and all they can do is empty it
+    function erasing() {
+      return request.resource.data.keys().hasOnly(['data', 'owner', 'proof'])
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.data.size() == 0
+        && request.resource.data.proof is string
+        && hashing.sha256(request.resource.data.proof).toHexString().lower() == resource.data.owner;
+    }
+
+    match /surprises/{id} {
+      allow get: if true;
+      allow create: if id.size() == 22 && newShare(60000);
+      allow update: if erasing();
+
+      match /photos/{n} {
+        allow get: if true;
+        // photos go up before the surprise itself, never afterwards
+        allow create: if n.matches('[0-8]') && newShare(400000)
+          && !exists(/databases/$(database)/documents/surprises/$(id));
+        allow update: if erasing();
+      }
+
+      match /wishes/{w} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['data']) && sealed(2000)
+          && exists(/databases/$(database)/documents/surprises/$(id));
+      }
+    }
+  }
+}

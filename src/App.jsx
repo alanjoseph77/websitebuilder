@@ -14,11 +14,14 @@ import { v4 as uuidv4 } from 'uuid'
 import { ELEMENT_CATEGORIES } from './data/elementTypes'
 import { generateCSSForElements, generateThemeCSS } from './utils/styleUtils'
 import { surpriseFromAddress, clearAddress } from './garden/surprise'
+import { sharedFromAddress } from './cloud/share'
 
 // 3D museum: its code only downloads when someone opens it
 const Museum = lazy(() => import('./museum/Museum'))
 // Night garden surprise walk: also downloads only when opened
 const Garden = lazy(() => import('./garden/Garden'))
+// Opens surprises and museums that were shared with photos
+const OpenShared = lazy(() => import('./cloud/OpenShared'))
 
 const appStyles = {
   display: 'flex',
@@ -404,9 +407,14 @@ export default function App() {
   const [showMuseum, setShowMuseum] = useState(false)
   // null, or the garden's props; a surprise link (#walk=...) opens it straight away
   const [garden, setGarden] = useState(surpriseFromAddress)
+  // null, or a link to something shared online: #gift=... or #museum=...
+  const [shared, setShared] = useState(sharedFromAddress)
 
   useEffect(() => {
-    const onHash = () => { const s = surpriseFromAddress(); if (s) setGarden(s) }
+    const onHash = () => {
+      const s = surpriseFromAddress(), o = sharedFromAddress()
+      if (s || o) { setGarden(s); setShared(o) }
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -418,6 +426,19 @@ export default function App() {
       })
     }
   }, [showEditor])
+
+  if (shared) {
+    return (
+      <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#070b1f' }} />}>
+        <OpenShared
+          key={`${shared.id}.${shared.key}`}
+          kind={shared.kind} id={shared.id} lock={shared.key}
+          onExit={() => { clearAddress(); setShared(null) }}
+          onMake={() => { clearAddress(); setShared(null); setGarden({ edit: true }) }}
+        />
+      </Suspense>
+    )
+  }
 
   if (garden) {
     return (

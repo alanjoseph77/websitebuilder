@@ -1,10 +1,11 @@
 /*
- * Celebration Museum for websitebuilder — startMuseum(root, { onExit }) builds the 3D museum inside `root` and returns a dispose function.
+ * Celebration Museum for websitebuilder — startMuseum(root, { onExit, shared }) builds the 3D museum inside `root` and returns a dispose function.
  * Generated from the museum page; edit freely.
  */
 import * as THREE from 'three';
 import Paint from './paint.js';
 import * as Characters from './characters.js';
+import { eraseShared, explain, linkFor, madeLinks, readWishes, sendWish, shareOnline, sharingReady, shrinkPhoto } from '../cloud/share';
 
 const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Marcellus&family=Pinyon+Script&display=swap';
 
@@ -55,7 +56,8 @@ const MARKUP = `<canvas id="c" tabindex="0" aria-label="Walkable 3D celebration 
 <div id="flash" hidden></div>
 <aside id="sheet" hidden aria-label="Personalize the museum"></aside>`;
 
-export function startMuseum(root, { onExit } = {}) {
+/* shared: a museum opened from someone's link — { id, key, data, photos } */
+export function startMuseum(root, { onExit, shared } = {}) {
 /* fonts used by the museum (loaded once) */
 if (!document.querySelector('link[data-museum-fonts]')) {
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS_HREF; l.setAttribute('data-museum-fonts', ''); document.head.appendChild(l);
@@ -129,9 +131,21 @@ function load(){
   }catch(e){}
   return clone(DEFAULT);
 }
-let cfg = load();
+/* a shared museum is read-only: take only the fields we know, in the shapes we expect */
+function fromLink(d){
+  const c=clone(DEFAULT), o=d&&typeof d==='object'?d:{};
+  for(const k of ['age','name1','name2','host','line','venue','city','rsvp','message']) if(typeof o[k]==='string') c[k]=o[k].slice(0,200);
+  if(Object.prototype.hasOwnProperty.call(THEMES,o.theme)) c.theme=o.theme;
+  for(const k of ['style1','style2']) if(o[k]==='suit'||o[k]==='long') c[k]=o[k];
+  for(const k of ['color1','color2']) if(/^#[0-9a-f]{6}$/i.test(o[k])) c[k]=o[k];
+  if(parseDate(o.date)) c.date=o.date; if(/^\d{1,2}:\d{2}$/.test(o.time)) c.time=o.time;
+  c.photos=c.photos.map((p,i)=>({caption:String((o.captions||[])[i]??'').slice(0,200), src:shared.photos[i]||null}));
+  return c;
+}
+let cfg = shared ? fromLink(shared.data) : load();
 let storeWarn = '';
 function save(){
+  if(shared) return;
   try{ localStorage.setItem(STORE, JSON.stringify(cfg)); storeWarn=''; }
   catch(e){
     storeWarn = 'These photos are too large to remember on this device. They stay until you close this page.';
@@ -547,7 +561,21 @@ const EXAMPLE_WISHES=[
   {name:'Rahul', text:'Save me a seat near the dessert table.', example:true},
   {name:'Grandma', text:'Bless you, always.', example:true}
 ];
-let wishes=(function(){ try{ const s=JSON.parse(localStorage.getItem(WISH_STORE)||'null'); if(Array.isArray(s)&&s.length) return s; }catch(e){} return EXAMPLE_WISHES.slice(); })();
+/* wishes guests left through a shared link, newest first */
+let guestWishes=[];
+let wishes=shared ? [] : (function(){ try{ const s=JSON.parse(localStorage.getItem(WISH_STORE)||'null'); if(Array.isArray(s)&&s.length) return s; }catch(e){} return EXAMPLE_WISHES.slice(); })();
+async function fetchWishes(){
+  if(document.hidden) return;
+  const from = shared ? [shared] : madeLinks('museum').slice(0,3);
+  if(!from.length || !sharingReady()) return;
+  try{
+    const lists=await Promise.all(from.map(l=>readWishes(l.id,l.key).catch(()=>[])));
+    if(disposed) return;
+    const next=lists.flat();
+    if(JSON.stringify(next)!==JSON.stringify(guestWishes)){ guestWishes=next; drawWishes(); }
+  }catch(_){}
+}
+const wishTimer=setInterval(fetchWishes,30000); offs.push(()=>clearInterval(wishTimer)); fetchWishes();
 function drawWishes(){
   const x=wishC.getContext('2d'), w=768, h=972, th=T();
   x.fillStyle='#f8f3ea'; x.fillRect(0,0,w,h);
@@ -555,7 +583,8 @@ function drawWishes(){
   x.textAlign='center'; x.fillStyle=th.ink; fitFont(x,th.board,'400','"Pinyon Script", cursive',84,680); x.fillText(th.board,w/2,128);
   x.fillStyle='#7a6a55'; x.font='500 20px Jost, sans-serif'; x.fillText(titleOf().toUpperCase(),w/2,168);
   let y=228; x.textAlign='left';
-  for(const wsh of wishes.slice(0,6)){
+  const own=guestWishes.length?wishes.filter(w=>!w.example):wishes;
+  for(const wsh of guestWishes.concat(own).slice(0,6)){
     x.fillStyle='#2b2420'; x.font='italic 400 28px Georgia, serif';
     const lines=wrapText(x,'“'+wsh.text+'”',640).slice(0,3);
     for(const l of lines){ if(y>h-110) break; x.fillText(l,64,y); y+=36; }
@@ -986,7 +1015,7 @@ function titleHTML(){
 function cardHTML(mode){
   const c=countdown(cfg.date), th=T(), sub=subOf();
   const actions = mode==='intro'
-    ? `<button class="pbtn" id="enter" type="button">Enter the museum</button><button class="tbtn" data-edit type="button">${esc(th.edit)}</button>`
+    ? `<button class="pbtn" id="enter" type="button">Enter the museum</button>${shared?'':`<button class="tbtn" data-edit type="button">${esc(th.edit)}</button>`}`
     : `<button class="pbtn" id="copy" type="button">Copy details</button><button class="tbtn" data-close type="button">Back to the museum</button>`;
   return `<div class="card" role="dialog" aria-label="${esc(th.aria)}">
     <p class="host">${esc(cfg.host)}</p>
@@ -1031,7 +1060,7 @@ function setMenu(open){ menuEl.classList.toggle('open',open); menuBtn.setAttribu
 menuBtn.addEventListener('click',()=>setMenu(!menuEl.classList.contains('open')));
 menuEl.addEventListener('click',e=>{ if(e.target.closest('#b-invite,#b-edit,#b-back')) setMenu(false); });
 canvas.addEventListener('pointerdown',()=>setMenu(false));
-$('b-edit').addEventListener('click',openSheet);
+if(shared) $('b-edit').hidden=true; else $('b-edit').addEventListener('click',openSheet);
 
 let lbIndex=0;
 function openLightbox(i){
@@ -1054,16 +1083,24 @@ function openWish(){
     <h2 class="wtitle">Write a wish</h2>
     <div class="f"><label for="w-name">Your name</label><input id="w-name" maxlength="30" required autocomplete="name"></div>
     <div class="f"><label for="w-text">Your wish</label><textarea id="w-text" maxlength="160" rows="4" required></textarea></div>
-    <p class="note">Wishes are saved in this browser and appear on the board.</p>
+    <p class="note">${shared?'Your wish goes on the board for everyone with this link.':'Wishes are saved in this browser and appear on the board.'}</p>
     <div class="actions"><button class="pbtn" type="submit">Add to the board</button><button class="tbtn" type="button" data-close>Back to the museum</button></div>
   </form>`;
   wishEl.hidden=false;
   setTimeout(()=>{ const n=$('w-name'); if(n && !isCoarse) n.focus(); },50);
 }
-wishEl.addEventListener('submit',e=>{
+wishEl.addEventListener('submit',async e=>{
   e.preventDefault();
   const name=$('w-name').value.trim(), text=$('w-text').value.trim();
   if(!name||!text) return;
+  if(shared){
+    const btn=wishEl.querySelector('.pbtn'), note=wishEl.querySelector('.note');
+    if(btn.disabled) return;
+    btn.disabled=true; btn.textContent='Sending…';
+    try{ await sendWish(shared.id,shared.key,{name,text}); }
+    catch(err){ btn.disabled=false; btn.textContent='Add to the board'; note.textContent=err.kind==='offline'?explain(err):'Your wish could not be added. Please try again in a little while.'; return; }
+    guestWishes.unshift({name,text}); drawWishes(); closeAll(); chime(); return;
+  }
   wishes=wishes.filter(w=>!w.example); wishes.unshift({name,text});
   try{ localStorage.setItem(WISH_STORE, JSON.stringify(wishes.slice(0,30))); }catch(_){}
   drawWishes(); closeAll(); chime();
@@ -1102,6 +1139,44 @@ function peopleFields(){
     <div class="two">${styleSel('style1','Your avatar',cfg.style1)}${styleSel('style2','Partner avatar',cfg.style2)}</div>
     <div class="two">${field('color1','Your outfit',cfg.color1,'color')}${field('color2','Partner outfit',cfg.color2,'color')}</div>`;
 }
+/* sharing: guests open a copy of the museum as it is now, photos included */
+let shareNote='', sharing=false;
+function shareHTML(){
+  if(!sharingReady()) return '';
+  const last=madeLinks('museum')[0];
+  return `<fieldset><legend>Share your museum</legend>
+    <p class="sh-sub" style="margin:0">Guests with the link see your names, date and photos, and can leave wishes on the board. After you change something, make a new link.</p>
+    <div class="pr-btns"><button class="pbtn" id="sh-link" type="button"${sharing?' disabled':''}>${sharing?'Making your link…':last?'Make a new link':'Make a link'}</button></div>
+    ${last?`<div class="f"><label for="sh-url">Your latest link</label><input id="sh-url" readonly value="${esc(linkFor(last))}"></div>
+    <div class="pr-btns"><button class="mini" id="sh-copy" type="button">Copy link</button>${navigator.share?'<button class="mini" id="sh-send" type="button">Share</button>':''}<button class="mini" id="sh-del" type="button">Delete this link</button></div>`:''}
+    <p class="sh-sub" id="sh-note" role="status" style="margin:0">${esc(shareNote)}</p>
+  </fieldset>`;
+}
+function sayShare(t){ shareNote=t; const el=$('sh-note'); if(el) el.textContent=t; }
+async function makeMuseumLink(){
+  if(sharing) return; sharing=true; shareNote='Getting your photos ready…'; renderSheet();
+  try{
+    const photos=[];
+    for(const p of cfg.photos) photos.push(p.src?await shrinkPhoto(p.src):null);
+    const data=Object.assign({},cfg,{captions:cfg.photos.map(p=>p.caption)}); delete data.photos;
+    const entry=await shareOnline({kind:'museum', title:titleOf(), data, photos, onProgress:(a,b)=>sayShare(`Uploading… ${Math.round(a/b*100)}%`)});
+    let copied=false; try{ await navigator.clipboard.writeText(linkFor(entry)); copied=true; }catch(_){}
+    shareNote=copied?'Link copied. Send it to your guests.':'Your link is ready. Copy it and send it to your guests.';
+  }catch(err){ shareNote=explain(err); }
+  sharing=false; if(!disposed) renderSheet();
+}
+async function shareClick(t){
+  const last=madeLinks('museum')[0];
+  if(t.id==='sh-link') makeMuseumLink();
+  else if(t.id==='sh-copy') navigator.clipboard.writeText(linkFor(last)).then(()=>sayShare('Link copied.'),()=>{ $('sh-url').select(); sayShare('Copy the selected link.'); });
+  else if(t.id==='sh-send') navigator.share({title:titleOf(), text:'You are invited to our museum.', url:linkFor(last)}).catch(()=>{});
+  else if(t.id==='sh-del'){
+    if(!t.dataset.sure){ t.dataset.sure='1'; t.textContent='Delete for good?'; return; }
+    sayShare('Deleting…');
+    try{ await eraseShared(last); shareNote='Deleted. That link no longer opens.'; }catch(err){ shareNote=err.kind==='offline'?explain(err):'It could not be deleted. Please try again.'; }
+    if(!disposed) renderSheet();
+  }
+}
 function renderSheet(){
   const th=T();
   sheetEl.innerHTML=`
@@ -1135,6 +1210,7 @@ function renderSheet(){
         <div class="pr-btns"><label class="upl">${p.src?'Replace photo':'Choose photo'}<input type="file" accept="image/*" data-file="${i}" id="file-${i}"></label>${p.src?`<button class="mini" type="button" data-rm="${i}">Remove</button>`:''}</div>
       </div></div>`).join('')}
   </fieldset>
+  ${shareHTML()}
   <fieldset><legend>Visitors</legend>
     <label class="chk"><input type="checkbox" id="f-hold" ${visitors.some(v=>v.holdHands)?'checked':''}> Visitor couples hold hands</label>
     <label class="chk"><input type="checkbox" id="f-debug" ${debugShown?'checked':''}> Show route and character states (K)</label>
@@ -1190,6 +1266,7 @@ sheetEl.addEventListener('change',e=>{
 sheetEl.addEventListener('click',e=>{
   const t=e.target.closest('button'); if(!t) return;
   if(t.id==='sh-done'||t.id==='sh-done2'){ closeAll(); }
+  else if(['sh-link','sh-copy','sh-send','sh-del'].includes(t.id)) shareClick(t);
   else if(t.id==='sh-reset'){ cfg=clone(DEFAULT); imgs.fill(null); save(); applyAccent(); buildTheme(); applyCfg(); renderSheet(); }
   else if(t.id==='f-clearwish'){ wishes=EXAMPLE_WISHES.slice(); try{ localStorage.removeItem(WISH_STORE); }catch(_){} drawWishes(); t.textContent='Wishes cleared'; }
   else if(t.dataset.rm!==undefined){ const i=+t.dataset.rm; cfg.photos[i].src=null; imgs[i]=null; drawFrame(i); save(); renderSheet(); }

@@ -1,10 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { startGarden } from './startGarden'
-import { LIMITS, MAX_NOTES, PRESETS, forWalking, loadDraft, saveDraft, surpriseLink, tidy } from './surprise'
+import Editor from './Editor'
+import { artImage } from './art'
+import { forWalking, loadDraft, loadPhotos, saveDraft, savePhotos } from './surprise'
+import { loadImage } from '../cloud/share'
 import './garden.css'
 
 const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:ital,wght@0,300;0,400;1,300&family=Figtree:wght@400;500;600&display=swap'
 const isTouch = () => window.matchMedia('(pointer:coarse)').matches
+
+// what the 3D house needs to know; the words themselves stay here in React
+const roomOf = ({ house }) => ({ ...house, gifts: house.gifts.length, wishes: house.wishes.length, frames: house.frames.map((f) => ({ art: f.art, img: null })) })
+
+const ACTIONS = {
+  gift: () => 'Open the gift',
+  jar: () => 'Pick a wish',
+  frame: () => 'Look closer',
+  flowers: () => 'Shake the flowers',
+  record: (f) => (f.playing ? 'Stop the music' : 'Play the music'),
+  cake: (f) => (f.lit ? 'Blow out the candles' : 'Light the candles'),
+  candles: (f) => (f.lit ? 'Blow out the candles' : 'Light the candles'),
+}
 
 // a small tile of film grain laid over the scene
 function makeGrain() {
@@ -24,12 +40,13 @@ function makeGrain() {
  * Night Garden: a lantern-lit 3D walk made for one favourite person.
  * Props:
  *   gift    a surprise opened from a link; leave empty for the person making one
+ *   photo   for a shared surprise: photo(i) resolves to the picture for frame i, or null
  *   broken  true when the link could not be read (gift is then empty)
  *   edit    open with the writing panel showing
  *   onExit  called by "Back to site"
  *   onMake  called when someone who received a walk wants to make their own
  */
-export default function Garden({ gift = null, broken = false, edit = false, onExit, onMake }) {
+export default function Garden({ gift = null, photo = null, broken = false, edit = false, onExit, onMake }) {
   const host = useRef(null)
   const stick = useRef(null)
   const knob = useRef(null)
@@ -37,6 +54,8 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
 
   const [draft, setDraft] = useState(loadDraft)
   const walk = useMemo(() => gift || forWalking(draft), [gift, draft])
+  const [photos, setPhotos] = useState(() => (gift ? [] : loadPhotos()))
+  const [remembered, setRemembered] = useState(true)
   const [preview, setPreview] = useState(false)
   const asGuest = Boolean(gift) || preview
 
@@ -46,6 +65,15 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
   const [note, setNote] = useState(-1)
   const [found, setFound] = useState(0)
   const [letter, setLetter] = useState(false)
+  const [focus, setFocus] = useState(null)     // what is being looked at in the house
+  const [card, setCard] = useState(null)       // an opened gift or wish
+  const [frame, setFrame] = useState(-1)       // a picture being looked at closely
+  const [atHouse, setAtHouse] = useState(false)
+  const [inside, setInside] = useState(false)
+  const [left, setLeft] = useState(0)          // surprises in the house still unopened
+  const [surprise, setSurprise] = useState(false)
+  const walkRef = useRef(walk)
+  walkRef.current = walk
   const [finished, setFinished] = useState(false)
   const [stroll, setStroll] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -62,6 +90,7 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
     const g = startGarden(host.current, {
       name: walk.to,
       noteCount: walk.notes.length,
+      house: roomOf(walk),
       stick: stick.current,
       knob: knob.current,
       on: {
@@ -71,6 +100,18 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
         onStroll: setStroll,
         onMuted: setMuted,
         onTouch: () => setTouch(true),
+        onFocus: setFocus,
+        onHouse: (what) => {
+          if (what === 'surprise') { setSurprise(true); setInside(true) }
+          else setAtHouse(what === 'near')
+        },
+        onItem: ({ type, index }) => {
+          if (type === 'frame') { garden.current.setPaused(true); setFrame(index); return }
+          const { house } = walkRef.current
+          setCard({ type, text: (type === 'gift' ? house.gifts : house.wishes)[index] })
+        },
+        onItemClose: () => setCard(null),
+        onLeft: setLeft,
       },
     })
     if (!g) { setFailed(true); return undefined }
@@ -80,12 +121,41 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
   }, [])
 
   useEffect(() => { if (!gift) saveDraft(draft) }, [draft, gift])
+  useEffect(() => { if (!gift) setRemembered(savePhotos(photos)) }, [photos, gift])
+  useEffect(() => {
+    if (!surprise) return undefined
+    const t = setTimeout(() => setSurprise(false), 3400)
+    return () => clearTimeout(t)
+  }, [surprise])
+
+  // a shared walk fetches its photos while the visitor is reading the first card
+  useEffect(() => {
+    if (!gift || !photo) return undefined
+    let live = true
+    gift.house.frames.forEach((_, i) => photo(i).then((src) => {
+      if (live && src) setPhotos((p) => { const n = [...p]; n[i] = src; return n })
+    }))
+    return () => { live = false }
+  }, [gift, photo])
+
+  // hang whatever photos have arrived
+  const hung = useRef([])
+  const hang = () => walk.house.frames.forEach((_, i) => {
+    const src = photos[i]
+    if (!src || hung.current[i] === src) return
+    hung.current[i] = src
+    loadImage(src).then((img) => { if (hung.current[i] === src) garden.current?.setPhoto(i, img) }, () => {})
+  })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editing) hang() }, [photos, editing])
 
   const begin = (guided) => { setWalking(true); garden.current.start(guided) }
 
   // back to the first stone with every note sealed again
   const rewind = () => {
-    garden.current?.reset({ name: walk.to, noteCount: walk.notes.length })
+    garden.current?.reset({ name: walk.to, noteCount: walk.notes.length, house: roomOf(walk) })
+    hung.current = []
+    setFocus(null); setCard(null); setFrame(-1); setAtHouse(false); setInside(false); setSurprise(false)
     setWalking(false); setNote(-1); setFound(0); setLetter(false); setFinished(false)
   }
   const openEditor = () => { rewind(); setPreview(false); setEditing(true) }
@@ -98,8 +168,10 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
   }
   const readAgain = () => { garden.current.setPaused(true); setLetter(true) }
 
+  const closeFrame = () => { setFrame(-1); garden.current.setPaused(false) }
+
   const total = walk.notes.length
-  const progress = finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like')
+  const progress = atHouse ? (inside ? (left ? 'Look around, everything opens' : 'You found everything here') : 'Something is waiting inside') : finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like')
     : found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'} found`
     : 'Look for the blossom tree, over the bridge'
 
@@ -129,17 +201,27 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
             {note >= 0 && walk.notes[note] && (
               <NoteCard key={note} text={walk.notes[note]} touch={touch} onClose={() => garden.current.closeNote()} />
             )}
+            {card && <NoteCard text={card.text} touch={touch} action={card.type === 'gift' ? 'Thank you' : 'Put it back'} onClose={() => garden.current.closeNote()} />}
+            {focus && !card && note < 0 && frame < 0 && (
+              <button type="button" className="gd-main gd-act" onClick={(e) => { garden.current.use(); e.currentTarget.blur() }}>
+                {ACTIONS[focus.type](focus)} {!touch && <kbd>E</kbd>}
+              </button>
+            )}
             <div className="gd-row">
               <button type="button" className="gd-pill" aria-pressed={stroll} onClick={(e) => { garden.current.setStroll(!stroll); e.currentTarget.blur() }}>
-                {stroll ? 'Stop guiding' : 'Guide me'}
+                {stroll ? 'Stop guiding' : atHouse ? 'Continue the walk' : 'Guide me'}
               </button>
-              {touch && <button type="button" className="gd-pill" onClick={(e) => { garden.current.jump(); e.currentTarget.blur() }}>Jump</button>}
+              {atHouse && inside && left > 0 && !card && (
+                <button type="button" className="gd-pill" onClick={(e) => { garden.current.showNext(); e.currentTarget.blur() }}>Show me something</button>
+              )}
+              {touch && !atHouse && <button type="button" className="gd-pill" onClick={(e) => { garden.current.jump(); e.currentTarget.blur() }}>Jump</button>}
               <button type="button" className="gd-pill" onClick={(e) => { garden.current.setMuted(!muted); e.currentTarget.blur() }}>
                 {muted ? 'Sound off' : 'Sound on'}
               </button>
             </div>
             <p className="gd-hint">
-              {touch ? 'Left thumb walks. Right thumb looks.' : 'WASD walks, drag or click to look, Space jumps. Esc frees the cursor.'}
+              {atHouse ? (touch ? 'Tap the gifts, the pictures, or anything else.' : 'Click the gifts, the pictures or anything else. E opens what you look at.')
+                : touch ? 'Left thumb walks. Right thumb looks.' : 'WASD walks, drag or click to look, Space jumps. Esc frees the cursor.'}
             </p>
           </footer>
         </>
@@ -154,9 +236,11 @@ export default function Garden({ gift = null, broken = false, edit = false, onEx
       )}
 
       {editing && (
-        <Editor draft={draft} setDraft={setDraft} canWalk={!failed} onPreview={() => closeEditor(true)} onClose={() => closeEditor(false)} />
+        <Editor draft={draft} setDraft={setDraft} photos={photos} setPhotos={setPhotos} remembered={remembered} canWalk={!failed} onPreview={() => closeEditor(true)} onClose={() => closeEditor(false)} />
       )}
 
+      {surprise && <p className="gd-surprise" role="status">Surprise!</p>}
+      {frame >= 0 && <Picture walk={walk} photos={photos} index={frame} onMove={setFrame} onClose={closeFrame} />}
       {letter && <Letter walk={walk} onClose={closeLetter} />}
 
       <div ref={stick} className="gd-stick"><div ref={knob} className="gd-knob" /></div>
@@ -168,7 +252,12 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
   const title = gift && walk.to ? `${walk.to}, this is for you` : 'Night Garden Path'
   let line = 'Hide notes along a lantern-lit path and send it to your favourite person.'
   if (broken) line = 'This surprise link looks incomplete, so its notes could not be opened. Ask for the link again, or look around the garden.'
-  else if (gift) line = `${walk.from || 'Someone'} left notes for you in this garden. Follow the pink lights, then cross the bridge to the blossom tree.`
+  else if (gift) {
+    const who = walk.from || 'Someone'
+    line = walk.house.on
+      ? `${who} left notes for you in this garden, and something is waiting in the little house. Follow the pink lights.`
+      : `${who} left notes for you in this garden. Follow the pink lights, then cross the bridge to the blossom tree.`
+  }
 
   return (
     <section className="gd-start" aria-labelledby="gd-title">
@@ -199,11 +288,11 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
   )
 }
 
-function NoteCard({ text, touch, onClose }) {
+function NoteCard({ text, touch, action = 'Keep walking', onClose }) {
   return (
     <div className="gd-note" role="status">
       <p>{text}</p>
-      <button type="button" onClick={onClose}>Keep walking {!touch && <kbd>E</kbd>}</button>
+      <button type="button" onClick={onClose}>{action} {!touch && <kbd>E</kbd>}</button>
     </div>
   )
 }
@@ -228,92 +317,35 @@ function Letter({ walk, onClose }) {
   )
 }
 
-function Editor({ draft, setDraft, canWalk, onPreview, onClose }) {
-  const [status, setStatus] = useState('')
-  const [link, setLink] = useState('')
-  const nameField = useRef(null)
-  const set = (patch) => { setDraft((d) => tidy({ ...d, ...patch })); setStatus(''); setLink('') }
-  const setNote = (i, v) => set({ notes: draft.notes.map((n, k) => (k === i ? v : n)) })
-
-  useEffect(() => { if (!isTouch()) nameField.current.focus({ preventScroll: true }) }, [])
-
-  // switching who it is for swaps the starter words, but never overwrites words someone has written
-  const setKind = (kind) => {
-    const old = PRESETS[draft.kind]
-    const patch = { kind }
-    if (JSON.stringify(draft.notes) === JSON.stringify(old.notes)) patch.notes = PRESETS[kind].notes
-    if (draft.letter === old.letter) patch.letter = PRESETS[kind].letter
-    set(patch)
+/** A picture from the wall, held up close. */
+function Picture({ walk, photos, index, onMove, onClose }) {
+  const { frames } = walk.house
+  const btn = useRef(null)
+  const move = (d) => onMove((index + d + frames.length) % frames.length)
+  const keys = useRef(null)
+  keys.current = (e) => {
+    if (e.key === 'Escape') onClose()
+    if (e.key === 'ArrowRight') move(1)
+    if (e.key === 'ArrowLeft') move(-1)
   }
-
-  const ready = () => {
-    if (draft.to.trim()) return surpriseLink(draft)
-    setStatus('Add their name first.'); nameField.current.focus()
-    return ''
-  }
-  const copy = async () => {
-    const url = ready()
-    if (!url) return
-    setLink(url)
-    try { await navigator.clipboard.writeText(url); setStatus('Link copied. Send it to them when the moment is right.') }
-    catch { setStatus('Copy this link and send it to them:') }
-  }
-  const share = async () => {
-    const url = ready()
-    if (!url) return
-    try { await navigator.share({ title: `A walk for ${draft.to.trim()}`, text: 'I made something for you. Open it with the sound on.', url }) }
-    catch { /* closed the share menu */ }
-  }
-
+  useEffect(() => {
+    btn.current.focus({ preventScroll: true })
+    const f = (e) => keys.current(e)
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }, [])
+  const { art, caption } = frames[index]
   return (
-    <aside className="gd-sheet" aria-label="Make a surprise walk">
-      <div className="gd-sheet-head">
-        <h2>Make a surprise walk</h2>
-        <button type="button" className="gd-link" onClick={onClose}>Close</button>
-      </div>
-
-      <div className="gd-two">
-        <label>Their name
-          <input ref={nameField} value={draft.to} maxLength={LIMITS.to} autoComplete="off" onChange={(e) => set({ to: e.target.value })} />
-        </label>
-        <label>From
-          <input value={draft.from} maxLength={LIMITS.from} autoComplete="off" onChange={(e) => set({ from: e.target.value })} />
-        </label>
-      </div>
-
-      <label>Who is it for?
-        <select value={draft.kind} onChange={(e) => setKind(e.target.value)}>
-          {Object.entries(PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
-        </select>
-      </label>
-
-      <fieldset>
-        <legend>Notes along the path</legend>
-        {draft.notes.map((n, i) => (
-          <div className="gd-noterow" key={i}>
-            <textarea aria-label={`Note ${i + 1}`} rows={2} value={n} maxLength={LIMITS.note} onChange={(e) => setNote(i, e.target.value)} />
-            {draft.notes.length > 1 && (
-              <button type="button" className="gd-link" aria-label={`Remove note ${i + 1}`} onClick={() => set({ notes: draft.notes.filter((_, k) => k !== i) })}>Remove</button>
-            )}
-          </div>
-        ))}
-        {draft.notes.length < MAX_NOTES && (
-          <button type="button" className="gd-pill" onClick={() => set({ notes: [...draft.notes, ''] })}>Add a note</button>
-        )}
-      </fieldset>
-
-      <label>The letter under the blossom tree
-        <textarea rows={7} value={draft.letter} maxLength={LIMITS.letter} onChange={(e) => set({ letter: e.target.value })} />
-      </label>
-
-      <div className="gd-actions">
-        <button type="button" className="gd-main" onClick={copy}>Copy surprise link</button>
-        {canWalk && <button type="button" className="gd-second" onClick={onPreview}>Preview the walk</button>}
-        {typeof navigator.share === 'function' && <button type="button" className="gd-second" onClick={share}>Share</button>}
-        <p className="gd-status" role="status">{status}</p>
-        {link && <input className="gd-url" readOnly value={link} aria-label="Surprise link" onFocus={(e) => e.target.select()} />}
-        <p className="gd-fine">Your words travel inside the link, so anyone who has it can read them. To change something later, send a new link.</p>
-      </div>
-    </aside>
+    <div className="gd-shade" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <figure className="gd-picture" role="dialog" aria-modal="true" aria-label={caption || 'Picture'}>
+        <img src={photos[index] || artImage(art)} alt={caption} />
+        {caption && <figcaption>{caption}</figcaption>}
+        <div className="gd-row">
+          {frames.length > 1 && <button type="button" className="gd-pill" onClick={() => move(-1)}>Previous</button>}
+          <button ref={btn} type="button" className="gd-pill" onClick={onClose}>Close</button>
+          {frames.length > 1 && <button type="button" className="gd-pill" onClick={() => move(1)}>Next</button>}
+        </div>
+      </figure>
+    </div>
   )
 }

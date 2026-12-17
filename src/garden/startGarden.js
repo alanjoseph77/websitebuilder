@@ -8,17 +8,20 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { createHouse, HX, REST_X } from './house';
 
 /**
  * options:
  *   name, noteCount     who the walk is for, and how many notes hang along the path
  *   stick, knob         elements used as the on-screen joystick
- *   on                  callbacks: onNote(i,found), onNoteClose(), onLetter(), onStroll(bool), onMuted(bool), onTouch()
+ *   house               what stands in the surprise house: {on, style, banner, gifts, centre, wishes, tune, frames:[{art,img}]}
+ *   on                  callbacks: onNote(i,found), onNoteClose(), onLetter(), onStroll(bool), onMuted(bool), onTouch(),
+ *                       onHouse('near'|'surprise'|'leave'), onFocus(item|null), onItem(item), onItemClose(), onLeft(number still unopened)
  *   adaptive            lower the resolution on slow devices (default true)
  * Returns null when the browser cannot start 3D graphics.
  */
 export function startGarden(host, options) {
-var opt=Object.assign({name:'',noteCount:0,adaptive:true,on:{}},options);
+var opt=Object.assign({name:'',noteCount:0,adaptive:true,house:{on:false},on:{}},options);
 function call(name){var f=opt.on[name];if(f)f.apply(null,Array.prototype.slice.call(arguments,1))}
 
 var cv=document.createElement('canvas');
@@ -82,9 +85,13 @@ function seg(a,b,r0,r1,c,sides){var d=V1.copy(b).sub(a),len=d.length();var g=new
   Q.setFromUnitVectors(UP,d.normalize());return [g,new THREE.Matrix4().compose(a,Q,ONE),c]}
 function vec(x,y,z){return new THREE.Vector3(x,y,z)}
 function inst(geo,m,n){var o=new THREE.InstancedMesh(geo,m,n);o.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3).fill(1),3);o.count=0;o.frustumCulled=false;scene.add(o);return o}
-function put(o,x,y,z,ry,sx_,sy_,sz_,color){D.position.set(x,y,z);D.rotation.set(0,ry||0,0);D.scale.set(sx_||1,sy_||sx_||1,sz_||sx_||1);D.updateMatrix();
+var underHouse=[], NOTHING=new THREE.Matrix4().makeScale(0,0,0);
+function inClear(x,z,m){var az=Math.abs(z);return (x>HX-3.8-m&&x<HX+6.2+m&&az<4.9+m)||(x>HX&&x<-32.4&&az<1.2+m*.5)}
+function clearing(o,x,z){if(inClear(x,z,o.userData.wide||.25))underHouse.push({o:o,i:o.count,m:D.matrix.clone()})}
+function setClearing(on){underHouse.forEach(function(p){p.o.setMatrixAt(p.i,on?NOTHING:p.m);p.o.instanceMatrix.needsUpdate=true})}
+function put(o,x,y,z,ry,sx_,sy_,sz_,color){D.position.set(x,y,z);D.rotation.set(0,ry||0,0);D.scale.set(sx_||1,sy_||sx_||1,sz_||sx_||1);D.updateMatrix();clearing(o,x,z);
   o.setMatrixAt(o.count,D.matrix);if(color)o.setColorAt(o.count,color);o.count++}
-function putR(o,x,y,z,rx,ry,rz,s,color){D.position.set(x,y,z);D.rotation.set(rx,ry,rz);D.scale.set(s,s,s);D.updateMatrix();
+function putR(o,x,y,z,rx,ry,rz,s,color){D.position.set(x,y,z);D.rotation.set(rx,ry,rz);D.scale.set(s,s,s);D.updateMatrix();clearing(o,x,z);
   o.setMatrixAt(o.count,D.matrix);if(color)o.setColorAt(o.count,color);o.count++}
 var uT={value:0}, uP={value:new THREE.Vector3(999,0,999)}, uC={value:new THREE.Vector3(999,0,999)};
 /* sway instanced plants from the root, lean them away from the walker, and (react) open and brighten flower heads nearby */
@@ -112,10 +119,12 @@ var curve=new THREE.CatmullRomCurve3(cps,true,'catmullrom',.5); curve.arcLengthD
 var LEN=curve.getLength(), NS=640, sx=new Float32Array(NS), sz=new Float32Array(NS), stx=new Float32Array(NS), stz=new Float32Array(NS);
 for(i=0;i<NS;i++){var p=curve.getPointAt(i/NS),t=curve.getTangentAt(i/NS);sx[i]=p.x;sz[i]=p.z;stx[i]=t.x;stz[i]=t.z}
 function at(u){u=((u%1)+1)%1;var k=Math.floor(u*NS)%NS;return {x:sx[k],z:sz[k],tx:stx[k],tz:stz[k],nx:-stz[k],nz:stx[k]}}
-var BX0=3.3,BX1=14.7,SPUR1=36;
+var BX0=3.3,BX1=14.7,SPUR1=36, house=null;
 function distPath(x,z){var best=1e9,bi=0;for(var k=0;k<NS;k+=2){var dx=x-sx[k],dz=z-sz[k],d=dx*dx+dz*dz;if(d<best){best=d;bi=k}}
   best=Math.sqrt(best); if(x>BX1&&x<SPUR1+1)best=Math.min(best,Math.abs(z)); return {d:best,i:bi}}
 var A0=.30,A1=.39;
+/* the point on the path in front of the house */
+var HU=(function(){var b=0,d=1e9;for(var k=0;k<NS;k++)if(sx[k]<0&&Math.abs(sz[k])<d){d=Math.abs(sz[k]);b=k}return b/NS})();
 function inArch(u){return u>A0-.012&&u<A1+.012}
 
 /* ---------- ground shape ---------- */
@@ -123,11 +132,11 @@ var WATER=-.3;
 function height(x,z){var r=Math.sqrt(x*x+z*z);return -1.3*ss(14,11,r)+1.5*ss(5.6,3.4,r)}
 function deck(x){return .12+Math.sin(Math.PI*(x-BX0)/(BX1-BX0))}
 function onBridge(x,z){return x>BX0&&x<BX1&&Math.abs(z)<.95}
-function groundY(x,z){var h=height(x,z);return onBridge(x,z)?Math.max(h,deck(x)):h}
+function groundY(x,z){var f=house?house.floor(x,z):null;if(f!==null)return f;var h=height(x,z);return onBridge(x,z)?Math.max(h,deck(x)):h}
 
 /* ---------- where things stand ---------- */
 var hideInMirror=[], circles=[], PR=.3, BENCH=[28,3.3];
-function circle(x,z,r){circles.push([x,z,r])}
+function circle(x,z,r,plant){circles.push([x,z,r,plant?inClear(x,z,plant):false])}
 var spots=[];
 (function(){
   for(var n=0;n<1400&&spots.length<64;n++){
@@ -142,6 +151,7 @@ var lamps=[], lights=[];
   var n=Math.floor(LEN/9.5);
   for(var i=0;i<n;i++){var u=(i+.5)/n;if(inArch(u))continue;var q=at(u),side=i%2?1:-1,x=q.x+q.nx*1.9*side,z=q.z+q.nz*1.9*side;
     if(Math.abs(z)<1.6&&x>14&&x<SPUR1+1){x=q.x-q.nx*1.9*side;z=q.z-q.nz*1.9*side}
+    if(Math.abs(z)<1.6&&x<-31.2&&x>HX){x=q.x-q.nx*1.9*side;z=q.z-q.nz*1.9*side}
     lamps.push([x,z])}
   lamps.push([15.6,1.75],[15.6,-1.75],[25,-1.9],[2.6,1.8]);
   lamps.forEach(function(l){lights.push({x:l[0],z:l[1],r:4.4,c:[1,.6,.28],i:.25})});
@@ -462,18 +472,19 @@ var koi, koiData=[];
   var lt=LV.map(function(v){return inst(v.t,barkM,30)}), lc=LV.map(function(v){return inst(v.c,leafM,30)});
   var pt=PV.map(function(v){return inst(v.t,barkM,90)}), pc=PV.map(function(v){return inst(v.c,leafM,90)});
   var orbs=inst(new THREE.SphereGeometry(.05,8,6),glow(0xffd590),220);
+  lt.concat(lc,pt,pc,[orbs]).forEach(function(o){o.userData.wide=3.4});
   spots.forEach(function(s,i){
-    if(s[4]){var k=i%2;CC.setScalar(.9+rnd()*.3);put(pt[k],s[0],-.05,s[1],s[3],s[2]);put(pc[k],s[0],-.05,s[1],s[3],s[2]*1.05,s[2]*1.15,s[2]*1.05,CC);circle(s[0],s[1],.3*s[2]);return}
-    var v=i%3; put(lt[v],s[0],-.05,s[1],s[3],s[2]); CC.setHSL(.3+rnd()*.12,.15,.42+rnd()*.16); put(lc[v],s[0],-.05,s[1],s[3],s[2],0,0,CC); circle(s[0],s[1],.36*s[2]);
+    if(s[4]){var k=i%2;CC.setScalar(.9+rnd()*.3);put(pt[k],s[0],-.05,s[1],s[3],s[2]);put(pc[k],s[0],-.05,s[1],s[3],s[2]*1.05,s[2]*1.15,s[2]*1.05,CC);circle(s[0],s[1],.3*s[2],3.4);return}
+    var v=i%3; put(lt[v],s[0],-.05,s[1],s[3],s[2]); CC.setHSL(.3+rnd()*.12,.15,.42+rnd()*.16); put(lc[v],s[0],-.05,s[1],s[3],s[2],0,0,CC); circle(s[0],s[1],.36*s[2],3.4);
     if(distPath(s[0],s[1]).d<7&&orbs.count<214)for(var q=0;q<6;q++){var a2=rnd()*6.28,r2=.6+rnd()*1.3*s[2];put(orbs,s[0]+Math.cos(a2)*r2,(1.95+rnd()*.5)*s[2],s[1]+Math.sin(a2)*r2)}
   });
   for(var i2=0;i2<124;i2++){var a3=i2/124*6.28,r3=56+rnd()*4.5,k2=i2%2;CC.setScalar(.45+rnd()*.25);
     put(pt[k2],Math.cos(a3)*r3,-.1,Math.sin(a3)*r3,rnd()*6,1.5+rnd()*.5);put(pc[k2],Math.cos(a3)*r3,-.1,Math.sin(a3)*r3,rnd()*6,1.6+rnd()*.5,1.4+rnd()*.7,1.6+rnd()*.5,CC)}
   function bush(seed){var r=rng(seed),C=[];for(var i=0;i<7;i++){var a=r()*6.28,d=r()*.45,l=.11+r()*.07;var c=rgb(l*.9,l*2,l*1.5),rd=.28+r()*.2,bx=Math.cos(a)*d,by=.22+r()*.3,bz=Math.sin(a)*d;C.push([foliage(rd,2,r()*9),M(bx,by,bz,0,r()*6,0,1,.85,1),c]);sprinkle(C,bx,by,bz,rd,34,.12,c,r)}return merge(C)}
-  var sh=[bush(3),bush(8)].map(function(g){return inst(g,leafM,90)});
+  var sh=[bush(3),bush(8)].map(function(g){return inst(g,leafM,90)});sh.forEach(function(o){o.userData.wide=1.2});
   for(var n=0;n<700&&sh[0].count+sh[1].count<170;n++){var u=rnd(); if(inArch(u))continue; var p=at(u),sd=rnd()<.5?-1:1,o=2.5+rnd()*2.4,x2=p.x+p.nx*o*sd,z2=p.z+p.nz*o*sd;
     if(distPath(x2,z2).d<2.3||Math.hypot(x2,z2)<15.5||Math.hypot(x2-BENCH[0],z2-BENCH[1])<2)continue; var s2=.7+rnd()*.9; CC.setScalar(.8+rnd()*.5);
-    var m=sh[n%2]; if(m.count<90){put(m,x2,-.02,z2,rnd()*6,s2,s2*.9,s2,CC); circle(x2,z2,.38*s2)}}
+    var m=sh[n%2]; if(m.count<90){put(m,x2,-.02,z2,rnd()*6,s2,s2*.9,s2,CC); circle(x2,z2,.38*s2,1.2)}}
 })();
 
 /* ---------- flowers ---------- */
@@ -571,6 +582,11 @@ var skyLan, skyLanD=[], skyLanH, SLN=LOW?40:84;
   skyLanH=new THREE.Points(g,new THREE.PointsMaterial({map:haloTex,color:0xffa860,size:2.3,transparent:true,opacity:.32,blending:THREE.AdditiveBlending,depthWrite:false}));skyLanH.frustumCulled=false;scene.add(skyLanH);
 })();
 
+/* ---------- the surprise house ---------- */
+house=createHouse({scene:scene,M:M,merge:merge,vmat:vmat,mat:mat,glow:glow,col:col,rgb:rgb,vec:vec,blob:blob,seg:seg,haloTex:haloTex,ss:ss,rng:rng,LOW:LOW});
+var houseRings=[];
+function setHouse(cfg){house.setRoom(cfg);setClearing(house.state.on);houseRings=house.circles();tune.on=false;focus=null;card=null;go=null;houseNear=false}
+
 /* ---------- moon shadows ---------- */
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 moonL.castShadow=true; moonL.shadow.mapSize.set(LOW?1024:2048,LOW?1024:2048);
@@ -597,12 +613,13 @@ var P={x:s0.x,z:s0.z,fy:0,vx:0,vz:0,vy:0,ground:true,yaw:y0,pitch:.02,tyaw:y0,tp
 var stroll=false, su=U0, sy=0, soff=0, stride=0, dip=0, fov=baseFov(), roll=0;
 function okGround(x,z){
   if(x*x+z*z>53.5*53.5)return false;
-  if(groundY(x,z)<-.2)return false;
+  if(groundY(x,z)<-.2||house.blocked(x,z))return false;
   if(x>BX0&&x<BX1&&Math.abs(z)<1.25&&Math.abs(z)>=.95&&height(x,z)<deck(x)-.3)return false;
   return true;
 }
 function pushOut(){
-  for(var i=0;i<circles.length;i++){var c=circles[i],dx=P.x-c[0],dz=P.z-c[1],r=c[2]+PR,d2=dx*dx+dz*dz;
+  var list=house.inside(P)?houseRings:circles, on=house.state.on;
+  for(var i=0;i<list.length;i++){var c=list[i];if(on&&c[3])continue;var dx=P.x-c[0],dz=P.z-c[1],r=c[2]+PR,d2=dx*dx+dz*dz;
     if(d2<r*r&&d2>1e-8){var d=Math.sqrt(d2),nx=dx/d,nz_=dz/d,x=c[0]+nx*r,z=c[1]+nz_*r;
       if(okGround(x,z)){P.x=x;P.z=z}
       var vn=P.vx*nx+P.vz*nz_; if(vn<0){P.vx-=vn*nx;P.vz-=vn*nz_}}}
@@ -611,18 +628,24 @@ function jump(){if(started&&P.ground&&!stroll){P.vy=4.9;P.ground=false}}
 function angd(a,b){var d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d}
 
 /* ---------- guided walk: round the loop past every note, then over the bridge to the tree ---------- */
-var GUIDE=1.7, guide={phase:'loop',dir:-1,s:SPUR1,gone:0,ox:0,oz:0,k:1}, finaleSeen=false, letterT=0;
+var GUIDE=1.7, guide={phase:'loop',dir:-1,s:SPUR1,side:1,gone:0,ox:0,oz:0,k:1}, finaleSeen=false, letterT=0;
 function guidePoint(){
   if(guide.phase==='spur')return {x:guide.s,z:0,tx:guide.dir,tz:0};
+  if(guide.phase==='house'){
+    /* straight up the steps; on the way out, step round the low table */
+    var w=Math.max(0,1-Math.abs(guide.s-(HX-.7))/2.4);return {x:guide.s,z:guide.side*1.5*ss(0,.55,w),tx:guide.dir,tz:0};
+  }
   var q=curve.getPointAt(su),tg=curve.getTangentAt(su);return {x:q.x,z:q.z,tx:tg.x,tz:tg.z};
 }
 function setPhase(phase,dir,s){guide.phase=phase;guide.dir=dir;guide.s=s;var q=guidePoint();guide.ox=P.x-q.x;guide.oz=P.z-q.z}
+var HOUSE0=sx[Math.floor(HU*NS)];
 function setStroll(on){
   if(on===stroll)return;
-  stroll=on;
+  stroll=on; go=null;
   if(on){
     sy=P.yaw; soff=0; guide.k=0; if(P.tpitch>.2)P.tpitch=.02;
     if(P.x*P.x+P.z*P.z<4.2*4.2)guide.phase='island';
+    else if(house.state.on&&P.x<HOUSE0-.6&&P.x>HX-3.5&&Math.abs(P.z)<(P.x<HX+5?4.2:1.3)){guide.side=P.z<0?-1:1;setPhase('house',house.state.entered?1:-1,P.x)}
     else if(P.x<SPUR1-.5&&P.x>2&&Math.abs(P.z)<1.3)setPhase('spur',finaleSeen?1:-1,P.x);
     else{su=distPath(P.x,P.z).i/NS;setPhase('loop',1,0)}
   }
@@ -630,7 +653,7 @@ function setStroll(on){
 }
 function guideStep(dt){
   /* wait while a note is open, and turn to face it */
-  guide.k+=((noteOpen>=0?0:1)-guide.k)*(1-Math.exp(-4*dt));
+  guide.k+=((noteOpen>=0||card?0:1)-guide.k)*(1-Math.exp(-4*dt));
   var v=GUIDE*guide.k, q, ease=1-Math.exp(-2.2*dt);
   if(guide.phase==='island'){
     var a=Math.atan2(P.z,P.x), r=Math.hypot(P.x,P.z), da=Math.min(Math.abs(a),v/2.75*dt);
@@ -640,12 +663,19 @@ function guideStep(dt){
     if(Math.abs(a)<.06){if(finaleSeen)setPhase('spur',1,P.x);else if(Math.abs(r-2.75)<.2)setStroll(false)}
     return;
   }
-  if(guide.phase==='spur'){
+  if(guide.phase==='house'){
+    /* wait for the doors, then stop in the middle of the room */
+    if(guide.dir<0&&guide.s<HX+4.4&&house.state.open<.95)v=0;
+    guide.s+=guide.dir*v*dt;
+    if(guide.dir<0&&guide.s<=REST_X){guide.s=REST_X;P.vx=P.vz=0;setStroll(false);return}
+    if(guide.dir>0&&guide.s>=HOUSE0){su=HU;setPhase('loop',1,0)}
+  }else if(guide.phase==='spur'){
     guide.s+=guide.dir*v*dt;
     if(guide.dir<0&&guide.s<=2.75){guide.s=2.75;P.vx=P.vz=0;setStroll(false);return}
     if(guide.dir>0&&guide.s>=SPUR1){su=0;setPhase('loop',1,0)}
   }else{
     var before=su; su=(su+v*dt/LEN)%1; guide.gone+=v*dt;
+    if(house.state.on&&!house.state.entered&&before<HU&&su>=HU){guide.side=1;setPhase('house',-1,HOUSE0)}
     if(su<before&&!finaleSeen&&(foundCount()>=notes.length||guide.gone>LEN))setPhase('spur',-1,SPUR1);
   }
   q=guidePoint();
@@ -676,8 +706,9 @@ function audioStart(){
         else if(kind===1){f.type='bandpass';f.frequency.value=800+Math.random()*500;f.Q.value=.9;v=.11;dur=.075}
         else{f.type='highpass';f.frequency.value=2400;v=.045;dur=.17}
         g.gain.setValueAtTime(v*str,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t0,Math.random()*2.5,dur+.05)},
-      chime:function(freq,vol,dur,delay){var t0=ctx.currentTime+(delay||0);[1,2.01,3.02].forEach(function(h,k){var o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq*h;
-        g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol/(1+k*2.5),t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur/(1+k*.6));o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.05)})}};
+      song:(function(){var g=ctx.createGain();g.gain.value=0;g.connect(master);return g})(),
+      chime:function(freq,vol,dur,delay,out){var t0=ctx.currentTime+(delay||0);[1,2.01,3.02].forEach(function(h,k){var o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq*h;
+        g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol/(1+k*2.5),t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur/(1+k*.6));o.connect(g);g.connect(out||master);o.start(t0);o.stop(t0+dur+.05)})}};
   }catch(e){AU=null}
 }
 function setMuted(m){muted=m;if(AU)AU.master.gain.value=m?0:.6;call('onMuted',m)}
@@ -718,7 +749,7 @@ function buildNotes(count){
   var post=merge(L), paper=new THREE.PlaneGeometry(.5,.33); paper.translate(0,-.17,0);
   for(var k=0;k<count;k++){
     /* spread round the loop, midway between two lamps, clear of the wisteria tunnel */
-    var slot=Math.round((.96+(count>1?k/(count-1)*.86:.43))*slots); while(inArch((slot%slots)/slots))slot++;
+    var slot=Math.round((.96+(count>1?k/(count-1)*.86:.43))*slots); while(inArch((slot%slots)/slots)||Math.abs((slot%slots)/slots-HU)<.7/slots)slot++;
     var q=at((slot%slots)/slots), side=k%2?-1:1, x=q.x+q.nx*1.4*side, z=q.z+q.nz*1.4*side, ry=Math.atan2(q.nz*side,-q.nx*side);
     var hx=x-q.nx*.4*side, hz=z-q.nz*.4*side, y=height(x,z);
     var pm=new THREE.Mesh(post,vmat()); pm.position.set(x,y,z); pm.rotation.y=ry; pm.castShadow=true; noteGroup.add(pm);
@@ -730,7 +761,7 @@ function buildNotes(count){
   }
 }
 function foundCount(){var n=0;for(var i=0;i<notes.length;i++)if(notes[i].found)n++;return n}
-function closeNote(){if(noteOpen<0)return;noteOpen=-1;call('onNoteClose')}
+function closeNote(){if(card){card=null;call('onItemClose')}if(noteOpen<0)return;noteOpen=-1;call('onNoteClose')}
 function updateNotes(dt){
   for(var i=0;i<notes.length;i++){
     var n=notes[i], dx=n.hx-P.x, dz=n.hz-P.z, d=Math.hypot(dx,dz);
@@ -746,6 +777,62 @@ function updateNotes(dt){
     n.beam.material.opacity=.3*(1-n.lit); n.paper.material.color.setScalar(.72-.1*n.lit);
     if(!still){n.paper.rotation.z=Math.sin(T*1.1+i*1.9)*.07;n.paper.rotation.y=n.face+Math.sin(T*.7+i)*.12}
   }
+}
+
+/* ---------- inside the house: what you are looking at, and opening it ---------- */
+var focus=null, card=null, cardFar=0, go=null, houseNear=false, tune={on:false,next:0,k:0};
+/* three short tunes written for the garden: semitones above C5, null is a rest */
+var TUNES=[null,
+  {beat:.34,notes:[0,4,7,12,11,7,9,7,4,5,2,null,0,4,7,9,12,9,7,5,4,2,0,null],bass:[-24,-19,-15,-17]},
+  {beat:.46,notes:[7,4,0,9,5,2,7,4,11,12,null,null,9,5,0,7,4,0,5,2,-1,0,null,null],bass:[-24,-19,-17,-24]},
+  {beat:.58,notes:[4,2,0,null,7,4,2,null,9,7,4,2,0,null,null,null],bass:[-24,-20,-19,-24]}];
+function music(dt){
+  if(!AU||!AU.song)return;
+  var d=Math.hypot(P.x-HX,P.z); AU.song.gain.value+=((tune.on?1:0)*Math.min(1,Math.exp(-(d-4)/5))-AU.song.gain.value)*Math.min(1,dt*3);
+  var t=TUNES[opt.house.tune|0]; if(!tune.on||!t)return; tune.next-=dt; if(tune.next>0)return; tune.next+=t.beat;
+  var k=tune.k++, n=t.notes[k%t.notes.length]; if(n!==null)AU.chime(523.25*Math.pow(2,n/12),.05,1.7,0,AU.song);
+  if(k%3===0)AU.chime(523.25*Math.pow(2,t.bass[Math.floor(k/6)%t.bass.length]/12),.045,2.4,0,AU.song);
+}
+function describe(it){return {type:it.type,index:it.i,lit:house.state.candles,playing:tune.on}}
+function useItem(it){
+  if(!it)return; go=null; it.used=true;
+  if(it.type==='gift'){house.openGift(it.i);if(AU)[0,2,4,7].forEach(function(n,k){AU.chime(PENTA[n]*1.5,.05,2,k*.07)});card=it;call('onItem',{type:'gift',index:it.i})}
+  else if(it.type==='jar'){if(AU)AU.chime(PENTA[4]*2,.05,2);card=it;call('onItem',{type:'wish',index:house.nextWish()})}
+  else if(it.type==='frame')call('onItem',{type:'frame',index:it.i});
+  else if(it.type==='record'){tune.on=!tune.on;tune.next=.1;tune.k=0;house.state.spin=tune.on}
+  else if(it.type==='flowers'){if(AU)[7,4,2].forEach(function(n,k){AU.chime(PENTA[n]*2,.035,2,k*.1)});house.puff()}
+  else{house.state.candles=!house.state.candles;if(AU){if(house.state.candles)AU.chime(PENTA[2]*2,.04,1.6);else{AU.step(0,3);[0,4,7].forEach(function(n,k){AU.chime(PENTA[n]*2,.05,2.6,.25+k*.12)})}}if(!house.state.candles)house.puff()}
+  focus=null; call('onLeft',unopened().length);
+}
+/* everything worth opening that has not been opened yet, nearest first; the music looks after itself */
+function unopened(){
+  return house.state.items.filter(function(it){return !it.used&&it.type!=='record'}).sort(function(a,b){
+    var d=function(it){var v=house.world(it,V1);return Math.hypot(v.x-P.x,v.z-P.z)};return d(a)-d(b)});
+}
+function showNext(){var it=unopened()[0];if(it&&house.inside(P)&&!card){setStroll(false);go={it:it,t:0}}}
+function aim(it,ease){
+  var v=house.world(it,V1), dx=v.x-P.x, dz=v.z-P.z;
+  P.tyaw+=angd(Math.atan2(-dx,-dz),P.tyaw)*ease; P.tpitch+=(Math.atan2(v.y-(P.fy+EYE),Math.hypot(dx,dz))-P.tpitch)*ease;
+}
+/* tap something across the room: walk towards it, look at it, open it */
+function pick(px,py){
+  if(!house.inside(P)||!house.state.entered||card)return;
+  var best=null,bd=76;
+  house.state.items.forEach(function(it){var v=house.world(it,V1).project(camera);if(v.z>1)return;var d=Math.hypot((v.x+1)/2*innerWidth-px,(1-v.y)/2*innerHeight-py);if(d<bd){bd=d;best=it}});
+  if(best){setStroll(false);go={it:best,t:0}}
+}
+function updateHouse(dt){
+  var ev=house.update(dt,T,P,still), st=house.state; music(dt); if(!st.on)return;
+  if(ev==='open'&&AU){AU.step(0,5);AU.chime(PENTA[0],.04,2.4,.2)}
+  if(ev==='surprise'){if(AU)[0,2,4,5,7,5,7].forEach(function(n,k){AU.chime(PENTA[n]*2,.06,2.6,.15+k*.11)});call('onHouse','surprise');call('onLeft',unopened().length);if(opt.house.tune){tune.on=st.spin=true;tune.next=2.4;tune.k=0}}
+  var near=house.floor(P.x,P.z)!==null; if(near!==houseNear){houseNear=near;call('onHouse',near?'near':'leave')}
+  var f=null;
+  if(!paused&&!stroll&&!card&&!go&&st.entered&&st.light>.6&&house.inside(P)){
+    var bs=1e9, fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw);
+    st.items.forEach(function(it){var v=house.world(it,V1),dx=v.x-P.x,dz=v.z-P.z,d=Math.hypot(dx,dz);if(d>it.reach)return;var a=Math.acos(Math.max(-1,Math.min(1,(dx*fx+dz*fz)/(d||1))));if(a>.75)return;var sc=d*.5+a*2;if(sc<bs){bs=sc;f=it}});
+  }
+  var key=f?f.type+f.i+st.candles+tune.on:''; if(key!==(focus?focus.key:'')){focus=f?{it:f,key:key}:null;call('onFocus',f?describe(f):null)}
+  if(card){var c=house.world(card,V1);var cd=Math.hypot(c.x-P.x,c.z-P.z);if(!cardFar)cardFar=Math.max(4.2,cd+1.2);if(cd>cardFar)closeNote()}else cardFar=0
 }
 
 /* ---------- a name written in lights over the pond ---------- */
@@ -800,7 +887,8 @@ function setPaused(on){paused=on;if(on){letGo();P.vx=P.vz=0;unlock()}}
 function inField(e){var t=e.target;return t&&t.closest&&t.closest('input,textarea,select')}
 listen(window,'keydown',function(e){
   if(!started||paused||inField(e)||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(noteOpen>=0&&(e.code==='KeyE'||e.code==='Space'||e.code==='Enter')){e.preventDefault();if(!e.repeat)closeNote();return}
+  if((noteOpen>=0||card)&&(e.code==='KeyE'||e.code==='Space'||e.code==='Enter')){e.preventDefault();if(!e.repeat)closeNote();return}
+  if(focus&&e.code==='KeyE'){if(!e.repeat)useItem(focus.it);return}
   keys[e.code]=true;
   if(e.code==='KeyF'&&!e.repeat)setStroll(!stroll);
   if(e.code==='Space'&&!e.repeat)jump();
@@ -809,8 +897,11 @@ listen(window,'keydown',function(e){
 });
 listen(window,'keyup',function(e){keys[e.code]=false});
 listen(window,'blur',function(){keys={}});
+var taps={};
 listen(cv,'pointerdown',function(e){
   if(!started||paused)return;
+  if(document.pointerLockElement===cv){if(focus)useItem(focus.it);else if(card||noteOpen>=0)closeNote();return}
+  taps[e.pointerId]={x:e.clientX,y:e.clientY,t:performance.now()};
   if(e.pointerType==='touch'){
     if(!touch){touch=true;call('onTouch')}
     if(e.clientX<innerWidth*.45&&joy.id===null){joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.x=joy.y=0;
@@ -828,6 +919,8 @@ listen(window,'pointermove',function(e){
   }
 });
 function up(e){
+  var tp=taps[e.pointerId]; delete taps[e.pointerId];
+  if(tp&&e.type==='pointerup'&&!paused&&performance.now()-tp.t<400&&Math.hypot(e.clientX-tp.x,e.clientY-tp.y)<10)pick(e.clientX,e.clientY);
   if(e.pointerId===look.id)look.id=null;
   if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0;if(opt.stick)opt.stick.style.display='none'}
 }
@@ -843,7 +936,7 @@ function keepSmooth(ms){
   if(!opt.adaptive||!started||ms>400)return; slowMs+=ms; if(++slowN<50)return;
   if(slowMs/slowN>30&&DPR>.75){DPR=Math.max(.75,DPR*.8);resize()} slowMs=slowN=0;
 }
-var still=matchMedia('(prefers-reduced-motion:reduce)').matches, last=performance.now(), T=0, roamT=0,
+var still=matchMedia('(prefers-reduced-motion:reduce)').matches, last=performance.now(), T=0, roamT=0, atHouse=false,
     fp=flies.geometry.attributes.position, pp=petals.geometry.attributes.position;
 function frame(now){
   if(disposed)return;
@@ -856,14 +949,17 @@ function frame(now){
     if(keys.KeyD)s+=1; if(keys.KeyA)s-=1;
     f-=joy.y; s+=joy.x;
     var m=Math.hypot(f,s); if(m>1){f/=m;s/=m}
-    if(m>.01&&stroll)setStroll(false);
+    if(m>.01){go=null;if(stroll)setStroll(false)}
     if(stroll){
       guideStep(dt);
       if(keys.ArrowLeft)soff+=dt*1.6; if(keys.ArrowRight)soff-=dt*1.6;
       P.tyaw=sy+soff;
     }else{
       if(keys.ArrowLeft)P.tyaw+=dt*1.9; if(keys.ArrowRight)P.tyaw-=dt*1.9;
-      var sp=keys.ShiftLeft||keys.ShiftRight?6.2:3, wx=(-sn*f+cs*s)*sp, wz=(-cs*f-sn*s)*sp, k=1-Math.exp(-(P.ground?(m>.01?9:12):1.5)*dt);
+      var sp=keys.ShiftLeft||keys.ShiftRight?6.2:3, wx=(-sn*f+cs*s)*sp, wz=(-cs*f-sn*s)*sp;
+      if(go){var st=house.stand(go.it),gx=st.x-P.x,gz=st.z-P.z,gd=Math.hypot(gx,gz);go.t+=dt;aim(go.it,1-Math.exp(-5*dt));
+        if(gd<.2||go.t>2.6){wx=wz=0;if(go.t>.7)useItem(go.it)}else{wx=gx/gd*2.4;wz=gz/gd*2.4;m=1}}
+      var k=1-Math.exp(-(P.ground?(m>.01?9:12):1.5)*dt);
       P.vx+=(wx-P.vx)*k; P.vz+=(wz-P.vz)*k;
       var nx=P.x+P.vx*dt; if(okGround(nx,P.z))P.x=nx; else P.vx=0;
       var nz2=P.z+P.vz*dt; if(okGround(P.x,nz2))P.z=nz2; else P.vz=0;
@@ -881,7 +977,7 @@ function frame(now){
   dip*=Math.exp(-8*dt);
   var amp=still?0:Math.min(1,speed/3), bob=Math.sin(stride)*.03*amp, sway=Math.cos(stride*.5)*.016*amp;
   roll+=((still?0:-(P.vx*cs-P.vz*sn)*.006+sway*.25)-roll)*(1-Math.exp(-8*dt));
-  var tf=baseFov()+(still?0:7*ss(3.3,6,speed)); if(Math.abs(tf-fov)>.02){fov+=(tf-fov)*(1-Math.exp(-5*dt));camera.fov=fov;camera.updateProjectionMatrix()}
+  var tf=baseFov()+(innerWidth<innerHeight*.8&&house.inside(P)?16:0)+(still?0:7*ss(3.3,6,speed)); if(Math.abs(tf-fov)>.02){fov+=(tf-fov)*(1-Math.exp(-5*dt));camera.fov=fov;camera.updateProjectionMatrix()}
   camera.position.set(P.x+cs*sway,P.fy+EYE+bob-dip+(still?0:Math.sin(T*1.2)*.006),P.z-sn*sway); camera.rotation.set(P.pitch,P.yaw,roll);
   if(P.ground)uP.value.set(P.x,P.fy,P.z); else uP.value.set(999,0,999);
   if(started)uC.value.set(P.x,P.fy,P.z);
@@ -907,7 +1003,7 @@ function frame(now){
     /* ripples: koi surfacing, petals landing */
     ripT-=dt; if(ripT<=0&&water){ripT=.7+Math.random()*1.3; if(Math.random()<.5){var kk=koiData[Math.floor(Math.random()*koiData.length)];ripple(Math.cos(kk.a)*kk.r,Math.sin(kk.a)*kk.r)}else{var ra=Math.random()*6.28,rr2=5+Math.random()*8.5;ripple(Math.cos(ra)*rr2,Math.sin(ra)*rr2)}}
     if(T>islandCool&&P.x*P.x+P.z*P.z<3.3*3.3){islandCool=T+50;islandMoment();if(!finaleSeen){finaleSeen=true;letterT=2.6}}
-    updateNotes(dt);
+    updateNotes(dt); updateHouse(dt);
     if(letterT>0){letterT-=dt;if(letterT<=0)call('onLetter')}
   }
   if(water)water.material.uniforms.uT.value=T;
@@ -938,6 +1034,7 @@ function frame(now){
     if(sd.hov)ly=sd.y+(still?0:Math.sin(T*.4+sd.p)*.35);
     else{if(!still)sd.y+=sd.v*dt;if(sd.y>42){sd.y=.4;var na=Math.random()*6.28,nr=6+Math.sqrt(Math.random())*52;sd.x=Math.cos(na)*nr;sd.z=Math.sin(na)*nr}ly=sd.y}
     var lx=sd.x+Math.sin(T*.13+sd.p)*1.6,lz=sd.z+Math.cos(T*.11+sd.p)*1.6,lf=sd.hov?1:Math.min(1,ly/2)*Math.min(1,(42-ly)/6);
+    if(house.state.on&&ly<7.5&&inClear(lx,lz,1))lf=0;   /* none drift through the house */
     D.position.set(lx,ly,lz);D.rotation.set(Math.sin(T*.7+sd.p)*.07,sd.p+T*.05,Math.cos(T*.6+sd.p)*.07);D.scale.setScalar(sd.s*lf+.0001);D.updateMatrix();skyLan.setMatrixAt(sI,D.matrix);
     hp.setXYZ(sI,lx,lf>.4?ly:-60,lz)}
   skyLan.instanceMatrix.needsUpdate=true;hp.needsUpdate=true;
@@ -959,10 +1056,14 @@ function frame(now){
   roamT-=dt;
   if(roamT<=0){roamT=.25;
     var near=lamps.map(function(l,i){return [(l[0]-P.x)*(l[0]-P.x)+(l[1]-P.z)*(l[1]-P.z),i]}).sort(function(a,b){return a[0]-b[0]}).slice(0,roam.length).map(function(a){return a[1]});
-    roam.forEach(function(l){var k=near.indexOf(l.userData.k);if(k>=0)near.splice(k,1);else l.userData.k=-1});
-    roam.forEach(function(l){if(l.userData.k<0&&near.length){var k=near.shift();l.userData.k=k;l.intensity=0;l.position.set(lamps[k][0],height(lamps[k][0],lamps[k][1])+1.4,lamps[k][1])}});
+    /* at the house, three of the roaming lights become its lamps */
+    atHouse=house.state.on&&Math.hypot(P.x-HX-1,P.z)<(atHouse?11:9.5);
+    if(atHouse){for(var hi=0;hi<3;hi++)if(roam[hi].userData.k!==-5){var hl=house.lights[hi];roam[hi].userData.k=-5;roam[hi].intensity=0;roam[hi].distance=hl.d;roam[hi].position.set(hl.x,hl.y,hl.z)}}
+    else for(hi=0;hi<3;hi++)if(roam[hi].userData.k===-5){roam[hi].userData.k=-1;roam[hi].distance=12}
+    roam.forEach(function(l){if(l.userData.k===-5)return;var k=near.indexOf(l.userData.k);if(k>=0)near.splice(k,1);else l.userData.k=-1});
+    roam.forEach(function(l){if(l.userData.k===-1&&near.length){var k=near.shift();l.userData.k=k;l.intensity=0;l.position.set(lamps[k][0],height(lamps[k][0],lamps[k][1])+1.4,lamps[k][1])}});
   }
-  for(var r=0;r<roam.length;r++)roam[r].intensity+=(1.3+(still?0:Math.sin(T*9+r*2.1)*.07)-roam[r].intensity)*Math.min(1,dt*3);
+  for(var r=0;r<roam.length;r++){var want=roam[r].userData.k===-5?house.lights[r].from+(house.lights[r].to-house.lights[r].from)*house.state.light:1.3+(still?0:Math.sin(T*9+r*2.1)*.07);roam[r].intensity+=(want-roam[r].intensity)*Math.min(1,dt*3)}
 
   for(var j=0;j<FN;j++){var b=j*5,ph=flyBase[b+3],fq=flyBase[b+4];
     if(started){var fx=P.x-flyBase[b],fz=P.z-flyBase[b+2],fd2=fx*fx+fz*fz;if(fd2<120&&fd2>.01){var fl=Math.sqrt(fd2),pull=speed>4.5?-3:(fl>1.8?.45:-.3);flyBase[b]+=fx/fl*pull*dt;flyBase[b+2]+=fz/fl*pull*dt}}
@@ -978,7 +1079,7 @@ function frame(now){
   if(composer)composer.render(); else renderer.render(scene,camera);
   rafId=requestAnimationFrame(frame);
 }
-buildNotes(opt.noteCount);
+setHouse(opt.house); buildNotes(opt.noteCount);
 rafId=requestAnimationFrame(frame);
 
 function place(x,z,yaw,pitch){P.x=x;P.z=z;P.fy=groundY(x,z);P.vx=P.vz=P.vy=0;P.ground=true;P.yaw=P.tyaw=yaw;P.pitch=P.tpitch=pitch}
@@ -989,15 +1090,21 @@ return {
   /* back to the first stone, every note sealed again */
   reset:function(next){
     if(next)Object.assign(opt,next);
-    setStroll(false); letGo(); freeSkyName(); buildNotes(opt.noteCount); finaleSeen=false; letterT=0; islandCool=0; guide.gone=0; su=U0; started=false; paused=false;
+    setStroll(false); letGo(); freeSkyName(); setHouse(opt.house); buildNotes(opt.noteCount); finaleSeen=false; letterT=0; islandCool=0; guide.gone=0; su=U0; started=false; paused=false;
     place(s0.x,s0.z,y0,.02);
   },
   setStroll:setStroll, setMuted:setMuted, setPaused:setPaused, jump:jump, closeNote:closeNote, showName:showName, place:place,
+  /* open whatever is being looked at */
+  use:function(){if(focus)useItem(focus.it)},
+  /* walk to the next thing that has not been opened */
+  showNext:showNext,
+  /* hang a photo once it has loaded */
+  setPhoto:function(i,img){house.setPhoto(i,img)},
   dispose:function(){
     disposed=true; cancelAnimationFrame(rafId); unlock();
     while(offs.length)offs.pop()();
     try{if(AU)AU.ctx.close()}catch(e){}
-    var texs=[haloTex,letterTex,moonTex];
+    house.dispose(); var texs=[haloTex,letterTex,moonTex];
     scene.traverse(function(o){
       if(o.dispose&&o.isInstancedMesh)o.dispose();
       if(o.geometry)o.geometry.dispose();

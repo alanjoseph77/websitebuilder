@@ -67,6 +67,15 @@
 .gd-letter p.gd-sign{font-style:italic;font-weight:300;font-size:22px}
 .gd-letter button{align-self:center;margin-top:6px}
 
+/* in the house */
+.gd-act{pointer-events:auto}
+.gd-act kbd{margin-left:6px;color:#2a1a04;background:rgba(42,26,4,.1);border-color:rgba(42,26,4,.35)}
+.gd-surprise{position:absolute;left:0;right:0;top:24%;text-align:center;pointer-events:none;font:italic 300 clamp(52px,13vw,120px)/1 var(--display);letter-spacing:-.02em;color:#fff4de;text-shadow:0 0 30px rgba(255,150,120,.9),0 4px 24px rgba(0,0,0,.5);animation:gd-pop 3.4s both cubic-bezier(.2,.8,.2,1)}
+@keyframes gd-pop{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.04);opacity:1}20%,78%{transform:none;opacity:1}100%{transform:translateY(-14px);opacity:0}}
+.gd-picture{margin:auto;display:flex;flex-direction:column;align-items:center;gap:14px;max-width:min(92vw,820px);animation:gd-open .5s cubic-bezier(.2,.8,.2,1)}
+.gd-picture img{max-width:100%;max-height:64vh;border:12px solid #fff3e0;border-radius:3px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.gd-picture figcaption{font:italic 300 24px/1.35 var(--display);color:#fff7ec;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+
 /* writing panel */
 .gd-sheet{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:18px;
   padding:calc(20px + var(--st)) calc(22px + var(--sr)) calc(24px + var(--sb)) 22px;background:rgba(9,12,32,.93);border-left:1px solid rgba(255,214,160,.22);box-shadow:-20px 0 60px rgba(0,0,0,.4)}
@@ -79,6 +88,26 @@
 .gd-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .garden-root .gd-sheet input,.garden-root .gd-sheet textarea,.garden-root .gd-sheet select{width:100%;min-width:0;font-size:16px;line-height:1.4;color:var(--ink);background:#141a3a;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .garden-root .gd-sheet textarea{resize:vertical;display:block}
+.gd-sheet h3{font:600 14px/1.4 var(--body);color:var(--ink);margin-top:10px}
+.gd-part{border-top:1px solid rgba(241,236,247,.12);padding-top:14px}
+.gd-part summary{display:flex;justify-content:space-between;align-items:baseline;gap:12px;cursor:pointer;list-style:none;font-weight:600;font-size:16px}
+.gd-part summary::-webkit-details-marker{display:none}
+.gd-part summary span::before{content:"";display:inline-block;width:7px;height:7px;margin:0 10px 2px 2px;border-right:2px solid var(--lamp);border-bottom:2px solid var(--lamp);transform:rotate(-45deg);transition:transform .2s}
+.gd-part[open] summary span::before{transform:rotate(45deg)}
+.gd-part small,.gd-sent small{font-size:13px;font-weight:500;color:var(--dim)}
+.gd-part>div{display:grid;gap:12px;padding-top:14px}
+.gd-add{justify-self:start}
+.garden-root .gd-sheet input[type=checkbox]{width:20px;height:20px;accent-color:var(--lamp)}
+.garden-root .gd-sheet .gd-check{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px}
+.gd-pic{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start}
+.gd-pic>img{width:84px;height:70px;object-fit:cover;border-radius:6px;border:3px solid #e8d8c4}
+.gd-picrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px}
+.garden-root .gd-sheet .gd-file{position:relative;overflow:hidden;display:inline-block;cursor:pointer;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.gd-file:hover,.gd-file:focus-within{border-color:var(--lamp)}
+.garden-root .gd-sheet .gd-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}
+.gd-sent{display:flex;align-items:center;gap:12px}
+.gd-sent span{flex:1;min-width:0;display:grid;overflow-wrap:anywhere}
+.garden-root button:disabled{opacity:.6;cursor:default}
 .gd-noterow{width:100%;display:grid;justify-items:end}
 .gd-actions{display:flex;flex-direction:column;gap:10px;padding-top:18px;border-top:1px solid rgba(241,236,247,.12)}
 .gd-status{color:var(--lamp);text-align:center}
@@ -91,6 +120,9 @@
   .gd-top .gd-pill{padding:8px 13px;font-size:13.5px}
   .gd-chip strong{font-size:18px}
   .gd-note p{font-size:17.5px}
+  .gd-pic{grid-template-columns:62px minmax(0,1fr)}
+  .gd-pic>img{width:62px;height:54px}
+  .gd-picrow{gap:4px 9px}
 }
 @media (max-height:460px){
   .gd-hint,.gd-keys,.gd-moon{display:none}

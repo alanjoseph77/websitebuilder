@@ -1,12 +1,23 @@
 /*
- * What makes a walk a surprise: who it is for, the notes along the path and the last letter.
- * The whole surprise is packed into the link itself (after the #), so no server or account is needed.
+ * What makes a walk a surprise: who it is for, the notes along the path, the house and the last letter.
+ * Words can be packed into the link itself (after the #), which needs no server. Photos cannot,
+ * so a walk with photos is shared through src/cloud/share.js instead.
  */
+import { ARTS } from './art'
+
 const STORE = 'surprise-walk-v1'
+const PHOTO_STORE = 'surprise-walk-photos-v1'
 const HASH = '#walk='
 
 export const MAX_NOTES = 6
-export const LIMITS = { to: 24, from: 24, note: 180, letter: 700 }
+export const MAX = { gifts: 3, frames: 8, wishes: 5 }
+export const LIMITS = { to: 24, from: 24, note: 180, letter: 700, banner: 18, gift: 180, caption: 60, wish: 100 }
+
+export const ROOM_STYLES = { birthday: 'Birthday', love: 'Love', friend: 'Friends', family: 'Family' }
+export const CENTRES = { cake: 'Cake with candles', flowers: 'Vase of flowers', candles: 'Candles', none: 'Nothing' }
+export const TUNES = ['No music', 'Music box', 'Slow waltz', 'Lullaby']
+
+const pictures = (...captions) => captions.map((caption, i) => ({ art: i, caption }))
 
 export const PRESETS = {
   love: {
@@ -18,6 +29,12 @@ export const PRESETS = {
       'If I could walk anywhere tonight, it would be here, next to you.',
       'Keep going. The last one is over the bridge, under the blossom tree.',
     ],
+    house: {
+      on: true, style: 'love', banner: '', centre: 'flowers', tune: 2,
+      gifts: ['You have my whole heart. No returns.', 'One slow dance, whenever you want it.', 'A quiet weekend away, just us two.'],
+      frames: pictures('Us', 'My favourite view', 'That one evening', 'Many more to come'),
+      wishes: ['More slow mornings', 'A trip with no plan', 'Dancing in the kitchen', 'Growing old, laughing'],
+    },
     letter: 'You walked all this way, so here it is.\n\nYou are my favourite person. Not for one big reason, but for a hundred small ones that I notice every day.\n\nThank you for being you.',
   },
   friend: {
@@ -29,6 +46,12 @@ export const PRESETS = {
       'You laugh at the wrong moments, and it is the best thing about you.',
       'Keep going. The last one is over the bridge, under the blossom tree.',
     ],
+    house: {
+      on: true, style: 'friend', banner: '', centre: 'candles', tune: 1,
+      gifts: ['One free favour. No questions asked.', 'The last slice. Always yours.', 'My honest opinion, only when you ask for it.'],
+      frames: pictures('Partners in crime', 'That trip', 'Still laughing about this', 'The next adventure'),
+      wishes: ['More bad jokes', 'A road trip soon', 'Good coffee, long talks'],
+    },
     letter: 'Some friends are there for the big days. You are there for the boring ones too, and that matters more.\n\nI do not say it enough, so I built a garden to say it.\n\nThank you for being my friend.',
   },
   family: {
@@ -40,6 +63,12 @@ export const PRESETS = {
       'Wherever I go, home still means you.',
       'Keep going. The last one is over the bridge, under the blossom tree.',
     ],
+    house: {
+      on: true, style: 'family', banner: '', centre: 'flowers', tune: 3,
+      gifts: ['A day off from everything. You have earned it.', 'Breakfast in bed, made by me.', 'A long phone call, every single week.'],
+      frames: pictures('Home', 'Where it all began', 'A good day', 'All of us'),
+      wishes: ['Good health', 'Slow Sundays', 'More meals together'],
+    },
     letter: 'You have looked after me in more ways than I will ever be able to count.\n\nTonight I wanted to give you something quiet and beautiful, with nothing for you to do except enjoy it.\n\nThank you. I love you.',
   },
   birthday: {
@@ -51,11 +80,37 @@ export const PRESETS = {
       'Make a wish when you see a shooting star. They do come by.',
       'Keep going. The last one is over the bridge, under the blossom tree.',
     ],
+    house: {
+      on: true, style: 'birthday', banner: '', centre: 'cake', tune: 1,
+      gifts: ['A hug, to be collected in person.', 'One whole day of doing whatever you like.', 'The biggest slice of cake. You do not have to share.'],
+      frames: pictures('Little you', 'Best day ever', 'Cake time', 'To the year ahead'),
+      wishes: ['A year of good news', 'New places', 'Lots of cake', 'Dreams that come true'],
+    },
     letter: 'Happy birthday.\n\nI hope today feels like this garden: warm lights, soft music and everyone you love not far away.\n\nHere is to you, and to the year ahead.',
   },
 }
 
+const NO_HOUSE = { on: false, gifts: [], frames: [], wishes: [] }
+
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
+
+const list = (v, fallback, max, limit) => (Array.isArray(v) ? v : fallback).slice(0, max).map((t) => text(t, limit))
+const oneOf = (v, options, fallback) => (Object.prototype.hasOwnProperty.call(options, v) ? v : fallback)
+
+function tidyHouse(raw, kind) {
+  const d = PRESETS[kind].house
+  const o = raw && typeof raw === 'object' ? raw : d
+  return {
+    on: o.on !== false,
+    style: oneOf(o.style, ROOM_STYLES, d.style),
+    banner: text(o.banner, LIMITS.banner),
+    centre: oneOf(o.centre, CENTRES, d.centre),
+    tune: TUNES[o.tune] ? Number(o.tune) : 0,
+    gifts: list(o.gifts, d.gifts, MAX.gifts, LIMITS.gift),
+    frames: (Array.isArray(o.frames) ? o.frames : d.frames).slice(0, MAX.frames).map((f) => ({ art: ARTS[f?.art] ? Number(f.art) : 0, caption: text(f?.caption, LIMITS.caption) })),
+    wishes: list(o.wishes, d.wishes, MAX.wishes, LIMITS.wish),
+  }
+}
 
 /** Keep only the fields we know, at lengths the cards can show. */
 export function tidy(raw) {
@@ -67,14 +122,22 @@ export function tidy(raw) {
     to: text(o.to, LIMITS.to),
     from: text(o.from, LIMITS.from),
     notes: notes.length ? notes : [''],
+    house: tidyHouse(o.house, kind),
     letter: typeof o.letter === 'string' ? text(o.letter, LIMITS.letter) : PRESETS[kind].letter,
   }
 }
 
-/** What the visitor sees: blank notes are dropped. */
+const filled = (items) => items.map((n) => n.trim()).filter(Boolean)
+
+/** What the visitor sees: blank notes, gifts and wishes are dropped. */
 export function forWalking(s) {
-  return { ...s, to: s.to.trim(), from: s.from.trim(), notes: s.notes.map((n) => n.trim()).filter(Boolean), letter: s.letter.trim() }
+  return {
+    ...s, to: s.to.trim(), from: s.from.trim(), notes: filled(s.notes), letter: s.letter.trim(),
+    house: { ...s.house, banner: s.house.banner.trim() || (s.to.trim() ? `For ${s.to.trim()}` : ''), gifts: filled(s.house.gifts), wishes: filled(s.house.wishes) },
+  }
 }
+/** Read back a walk that was shared, trusting nothing about its shape. */
+export const fromShare = (raw) => forWalking(tidy({ ...raw, letter: raw?.letter || '', house: raw?.house || NO_HOUSE }))
 
 export function loadDraft() {
   try { return tidy(JSON.parse(localStorage.getItem(STORE))) } catch { return tidy(null) }
@@ -83,10 +146,19 @@ export function saveDraft(s) {
   try { localStorage.setItem(STORE, JSON.stringify(s)) } catch { /* private mode: the draft lasts until the page closes */ }
 }
 
-/** Build the link to send. */
+/* photos wait on this device until the walk is shared: one data URL (or null) for each picture */
+export function loadPhotos() {
+  try { const p = JSON.parse(localStorage.getItem(PHOTO_STORE)); return Array.isArray(p) ? p.map((x) => (typeof x === 'string' && x.startsWith('data:image/') ? x : null)) : [] } catch { return [] }
+}
+/** Returns false when there was no room to remember them. */
+export function savePhotos(p) {
+  try { localStorage.setItem(PHOTO_STORE, JSON.stringify(p)); return true } catch { return false }
+}
+
+/** Build a link that carries the words by itself, with no photos. */
 export function surpriseLink(s) {
   const w = forWalking(s)
-  const bytes = new TextEncoder().encode(JSON.stringify([1, w.to, w.from, w.notes, w.letter]))
+  const bytes = new TextEncoder().encode(JSON.stringify([2, w.to, w.from, w.notes, w.letter, w.house]))
   let bin = ''
   bytes.forEach((b) => { bin += String.fromCharCode(b) })
   const code = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -94,7 +166,7 @@ export function surpriseLink(s) {
 }
 
 // a link that was cut short opens an empty garden, never the starter notes as if someone had written them
-const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '' } }
+const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '', house: NO_HOUSE } }
 
 /** Read a surprise out of the address bar. Returns null when there is none. */
 export function surpriseFromAddress() {
@@ -102,14 +174,14 @@ export function surpriseFromAddress() {
   if (!hash.startsWith(HASH)) return null
   try {
     const bin = atob(hash.slice(HASH.length).replace(/-/g, '+').replace(/_/g, '/'))
-    const [version, to, from, notes, letter] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))))
-    if (version !== 1 || !Array.isArray(notes)) return BROKEN
-    return { gift: forWalking(tidy({ to, from, notes, letter: letter || '' })) }
+    const [version, to, from, notes, letter, house] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))))
+    if ((version !== 1 && version !== 2) || !Array.isArray(notes)) return BROKEN
+    return { gift: fromShare({ to, from, notes, letter, house }) }
   } catch {
     return BROKEN
   }
 }
 
 export function clearAddress() {
-  if (window.location.hash.startsWith(HASH)) window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search)
 }
