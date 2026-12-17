@@ -14,7 +14,6 @@ import { createDeck, nearDeck, WALK, FACING, CX, CZ } from './fireworks';
 /**
  * options:
  *   name, noteCount     who the walk is for, and how many notes hang along the path
- *   stick, knob         elements used as the on-screen joystick
  *   house               what stands in the surprise house: {on, style, banner, gifts, centre, wishes, tune, frames:[{art,img}]}
  *   show                the fireworks: {on, words}; the name is added by itself
  *   on                  callbacks: onNote(i,found), onNoteClose(), onLetter(), onStroll(bool), onMuted(bool), onTouch(),
@@ -992,11 +991,11 @@ function updateSkyName(dt){
 }
 
 /* ---------- input ---------- */
-var started=false, paused=false, keys={}, touch=false, joy={id:null,ox:0,oy:0,x:0,y:0}, look={id:null,x:0,y:0};
+var started=false, paused=false, keys={}, touch=false, joy={x:0,y:0}, look={id:null,x:0,y:0};
 function lock(){try{var p=cv.requestPointerLock&&cv.requestPointerLock();if(p&&p.catch)p.catch(function(){})}catch(e){}}
 function unlock(){if(document.pointerLockElement===cv)document.exitPointerLock()}
 function turn(dx,dy){if(stroll)soff-=dx*.0026;else P.tyaw-=dx*.0026;P.tpitch=Math.max(-1.45,Math.min(1.45,P.tpitch-dy*.0026))}
-function letGo(){keys={};joy.id=null;joy.x=joy.y=0;look.id=null;if(opt.stick)opt.stick.style.display='none'}
+function letGo(){keys={};joy.x=joy.y=0;look.id=null}
 function setPaused(on){paused=on;if(on){letGo();P.vx=P.vz=0;unlock()}}
 function inField(e){var t=e.target;return t&&t.closest&&t.closest('input,textarea,select')}
 listen(window,'keydown',function(e){
@@ -1018,8 +1017,6 @@ listen(cv,'pointerdown',function(e){
   taps[e.pointerId]={x:e.clientX,y:e.clientY,t:performance.now()};
   if(e.pointerType==='touch'){
     if(!touch){touch=true;call('onTouch')}
-    if(e.clientX<innerWidth*.45&&joy.id===null){joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.x=joy.y=0;
-      if(opt.stick){opt.stick.style.left=e.clientX+'px';opt.stick.style.top=e.clientY+'px';opt.knob.style.transform='';opt.stick.style.display='block'}return}
   }
   if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;if(e.pointerType==='mouse'&&!tour)lock()}
 });
@@ -1027,16 +1024,11 @@ listen(window,'pointermove',function(e){
   if(paused)return;
   if(document.pointerLockElement===cv){turn(e.movementX||0,e.movementY||0);return}
   if(e.pointerId===look.id){turn((e.clientX-look.x)*1.4,(e.clientY-look.y)*1.4);look.x=e.clientX;look.y=e.clientY}
-  else if(e.pointerId===joy.id){
-    var dx=e.clientX-joy.ox,dy=e.clientY-joy.oy,m=Math.hypot(dx,dy),k=m>48?48/m:1;dx*=k;dy*=k;
-    joy.x=dx/48;joy.y=dy/48;if(opt.knob)opt.knob.style.transform='translate('+dx+'px,'+dy+'px)';
-  }
 });
 function up(e){
   var tp=taps[e.pointerId]; delete taps[e.pointerId];
   if(tp&&e.type==='pointerup'&&!paused&&performance.now()-tp.t<400&&Math.hypot(e.clientX-tp.x,e.clientY-tp.y)<10)pick(e.clientX,e.clientY);
   if(e.pointerId===look.id)look.id=null;
-  if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0;if(opt.stick)opt.stick.style.display='none'}
 }
 listen(window,'pointerup',up); listen(window,'pointercancel',up);
 listen(document,'visibilitychange',function(){if(AU){if(document.hidden)AU.ctx.suspend();else AU.ctx.resume()}});
@@ -1061,7 +1053,8 @@ function frame(now){
     var f=0,s=0;
     if(keys.KeyW||keys.ArrowUp)f+=1; if(keys.KeyS||keys.ArrowDown)f-=1;
     if(keys.KeyD)s+=1; if(keys.KeyA)s-=1;
-    f-=joy.y; s+=joy.x;
+    /* pushing the joystick sideways turns as well as steps, so one thumb is enough to get anywhere */
+    f-=joy.y; s+=joy.x*.5; if(joy.x&&!stroll)P.tyaw-=joy.x*Math.abs(joy.x)*1.7*dt;
     var m=Math.hypot(f,s); if(m>1){f/=m;s/=m}
     if(m>.01){go=null;endTour();if(stroll)setStroll(false)}
     if(stroll){
@@ -1221,8 +1214,8 @@ return {
   startTour:startTour, tourTo:function(i){if(tour){tour.hold=0;tourTo(i)}}, endTour:endTour,
   /* 1 is a walk, 2 is twice as fast */
   setSpeed:function(k){speedUp=k},
-  /* on-screen arrows: 'up', 'down', 'left' or 'right', held or let go */
-  press:function(dir,on){keys[{up:'KeyW',down:'KeyS',left:'ArrowLeft',right:'ArrowRight'}[dir]]=on},
+  /* on-screen joystick: how far it is pushed, -1 to 1 each way (y is negative for forward) */
+  stick:function(x,y){if(paused)x=y=0;joy.x=x;joy.y=y},
   /* hang a photo once it has loaded */
   setPhoto:function(i,img){house.setPhoto(i,img)},
   dispose:function(){

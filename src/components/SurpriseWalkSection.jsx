@@ -11,7 +11,7 @@ const FEATURES = [
   [PartyPopper, 'Japanese fireworks', 'They light the firecrackers, look up, and their name bursts open in the sky.'],
   [Share2, 'One link to send', 'Share it on WhatsApp or anywhere else. Malayalam, Hindi and emoji all work.'],
 ]
-const KEYS = [['W A S D', 'Walk'], ['Drag', 'Look around'], ['F', 'Guide me'], ['E', 'Open'], ['Space', 'Jump'], ['M', 'Mute'], ['Phone', 'Hold the arrows to walk, drag to look']]
+const KEYS = [['W A S D', 'Walk'], ['Drag', 'Look around'], ['F', 'Guide me'], ['E', 'Open'], ['Space', 'Jump'], ['M', 'Mute'], ['Phone', 'Joystick walks, drag to look']]
 
 const CSS = `
   .sw-section { background: #070b1f; color: #f1ecf7; border-top: 1px solid rgba(255,255,255,0.06); }

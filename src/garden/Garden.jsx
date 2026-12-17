@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { startGarden } from './startGarden'
 import Editor from './Editor'
+import { EllipsisVertical, Footprints, Images, X } from 'lucide-react'
 import { artImage } from './art'
 import { forWalking, loadDraft, loadPhotos, saveDraft, savePhotos } from './surprise'
 import { loadImage } from '../cloud/share'
@@ -50,8 +51,6 @@ function makeGrain() {
  */
 export default function Garden({ gift = null, photo = null, broken = false, edit = false, onExit, onMake }) {
   const host = useRef(null)
-  const stick = useRef(null)
-  const knob = useRef(null)
   const garden = useRef(null)
 
   const [draft, setDraft] = useState(loadDraft)
@@ -99,8 +98,6 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
       noteCount: walk.notes.length,
       house: roomOf(walk),
       show: walk.show,
-      stick: stick.current,
-      knob: knob.current,
       on: {
         onNote: (i, n) => { setNote(i); setFound(n) },
         onNoteClose: () => setNote(-1),
@@ -188,6 +185,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
   const total = walk.notes.length
   const toDeck = walk.show.on && finished && !shown
   const changeSpeed = () => { garden.current.setSpeed(fast ? 1 : 2); setFast(!fast) }
+  const photoWalk = () => { if (tour) garden.current.endTour(); else garden.current.startTour() }
   const guideLabel = stroll ? 'Stop guiding' : atHouse ? 'Continue the walk' : toDeck && !atDeck ? 'Take me to the fireworks' : 'Guide me'
   const progress = atDeck && !shown ? 'Light the firecrackers, then look up' : toDeck ? 'One more surprise, over the bridge' : atHouse ? (inside ? (left ? 'Look around, everything opens' : 'You found everything here') : 'Something is waiting inside') : finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like')
     : found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'} found`
@@ -199,7 +197,38 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
       <div className="gd-vignette" aria-hidden="true" />
       <div className="gd-grain" aria-hidden="true" style={grain} />
 
-      {walking && (
+      {walking && touch && (
+        <PhoneControls
+          name={walk.to ? `For ${walk.to}` : 'Night Garden Path'}
+          progress={atDeck && !shown ? 'Light the firecrackers' : toDeck ? 'One more surprise, over the bridge' : atHouse ? (inside ? (left ? 'Tap a gift or a picture' : 'You found everything here') : 'Something is waiting inside')
+            : finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like') : found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'}` : 'Find the blossom tree'}
+          quiet={showing} reading={note >= 0 || Boolean(card)} stroll={stroll} fast={fast}
+          onStick={(x, y) => garden.current?.stick(x, y)} onGuide={() => garden.current.setStroll(!stroll)} onSpeed={changeSpeed}
+          onPhotos={atHouse && inside && walk.house.frames.length > 0 ? photoWalk : null}
+          main={focus && focus.type !== 'frame' && !card && note < 0 ? [ACTIONS[focus.type](focus), () => garden.current.use()]
+            : toDeck && !atDeck && !stroll ? ['To the fireworks', () => garden.current.setStroll(true)]
+            : atHouse && inside && !stroll && left > 0 ? ['Show me more', () => garden.current.showNext()]
+            : atHouse && inside && !stroll ? ['Continue the walk', () => garden.current.setStroll(true)] : null}
+          menu={[
+            [muted ? 'Turn sound on' : 'Turn sound off', () => garden.current.setMuted(!muted)],
+            !atHouse && ['Jump', () => garden.current.jump()],
+            atHouse && inside && ['Continue the walk', () => garden.current.setStroll(true)],
+            finished && walk.letter && ['Read the letter', readAgain],
+            gift && finished && ['Make one yourself', onMake],
+            !asGuest && ['Make it for someone', openEditor],
+            preview ? ['Back to editing', openEditor] : ['Back to site', onExit],
+          ].filter(Boolean)}
+          tour={tour && frame < 0 ? {
+            caption: walk.house.frames[tour.index].caption || 'Picture', place: tour.place, total: tour.total,
+            go: (d) => garden.current.tourTo(tour.place + d), larger: () => { garden.current.setPaused(true); setFrame(tour.index) }, stop: photoWalk,
+          } : null}
+        >
+          {note >= 0 && walk.notes[note] && <NoteCard key={note} text={walk.notes[note]} touch onClose={() => garden.current.closeNote()} />}
+          {card && <NoteCard text={card.text} touch action={card.type === 'gift' ? 'Thank you' : 'Put it back'} onClose={() => garden.current.closeNote()} />}
+        </PhoneControls>
+      )}
+
+      {walking && !touch && (
         <>
           <header className={`gd-top${showing ? ' gd-quiet' : ''}`}>
             <div className="gd-chip" aria-live="polite">
@@ -215,14 +244,14 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
             </div>
           </header>
 
-          <footer className={`gd-low${touch ? ' gd-touch' : ''}${showing ? ' gd-quiet' : ''}`}>
+          <footer className={`gd-low${showing ? ' gd-quiet' : ''}`}>
             {note >= 0 && walk.notes[note] && (
-              <NoteCard key={note} text={walk.notes[note]} touch={touch} onClose={() => garden.current.closeNote()} />
+              <NoteCard key={note} text={walk.notes[note]} onClose={() => garden.current.closeNote()} />
             )}
-            {card && <NoteCard text={card.text} touch={touch} action={card.type === 'gift' ? 'Thank you' : 'Put it back'} onClose={() => garden.current.closeNote()} />}
+            {card && <NoteCard text={card.text} action={card.type === 'gift' ? 'Thank you' : 'Put it back'} onClose={() => garden.current.closeNote()} />}
             {focus && !card && note < 0 && frame < 0 && (
               <button type="button" className="gd-main gd-act" onClick={(e) => { garden.current.use(); e.currentTarget.blur() }}>
-                {ACTIONS[focus.type](focus)} {!touch && <kbd>E</kbd>}
+                {ACTIONS[focus.type](focus)} <kbd>E</kbd>
               </button>
             )}
             {tour && frame < 0 && (
@@ -236,23 +265,21 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
               </div>
             )}
             <div className="gd-ctl">
-              {touch && <Pad press={(dir, on) => garden.current?.press(dir, on)} />}
               <div className="gd-row">
                 <button type="button" className="gd-pill" aria-pressed={stroll} onClick={(e) => { garden.current.setStroll(!stroll); e.currentTarget.blur() }}>{guideLabel}</button>
                 {atHouse && inside && walk.house.frames.length > 0 && (
-                  <button type="button" className="gd-pill" aria-pressed={Boolean(tour)} onClick={(e) => { if (tour) garden.current.endTour(); else garden.current.startTour(); e.currentTarget.blur() }}>{tour ? 'Stop photo walk' : 'Photo walk'}</button>
+                  <button type="button" className="gd-pill" aria-pressed={Boolean(tour)} onClick={(e) => { photoWalk(); e.currentTarget.blur() }}>{tour ? 'Stop photo walk' : 'Photo walk'}</button>
                 )}
                 {atHouse && inside && left > 0 && !card && !tour && (
                   <button type="button" className="gd-pill" onClick={(e) => { garden.current.showNext(); e.currentTarget.blur() }}>Show me something</button>
                 )}
                 <button type="button" className="gd-pill" aria-pressed={fast} aria-label="Walk twice as fast" onClick={(e) => { changeSpeed(); e.currentTarget.blur() }}>2x speed</button>
-                {touch && !atHouse && <button type="button" className="gd-pill" onClick={(e) => { garden.current.jump(); e.currentTarget.blur() }}>Jump</button>}
                 <button type="button" className="gd-pill" onClick={(e) => { garden.current.setMuted(!muted); e.currentTarget.blur() }}>{muted ? 'Sound off' : 'Sound on'}</button>
               </div>
             </div>
             <p className="gd-hint" hidden={Boolean(tour)}>
-              {atHouse ? (touch ? 'Tap the gifts, the pictures, or anything else.' : 'Click the gifts, the pictures or anything else. E opens what you look at.')
-                : touch ? 'Hold the arrows to walk. Drag anywhere to look.' : 'WASD walks, drag or click to look, Space jumps. Esc frees the cursor.'}
+              {atHouse ? 'Click the gifts, the pictures or anything else. E opens what you look at.'
+                : 'WASD walks, drag or click to look, Space jumps. Esc frees the cursor.'}
             </p>
           </footer>
         </>
@@ -274,7 +301,6 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
       {frame >= 0 && <Picture walk={walk} photos={photos} index={frame} onMove={setFrame} onClose={closeFrame} />}
       {letter && <Letter walk={walk} onClose={closeLetter} />}
 
-      <div ref={stick} className="gd-stick"><div ref={knob} className="gd-knob" /></div>
     </div>
   )
 }
@@ -319,22 +345,96 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
   )
 }
 
-/** Arrows to hold on a phone: forward, back and turn. */
-function Pad({ press }) {
-  const hold = (dir) => ({
-    onPointerDown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); press(dir, true) },
-    onPointerUp: () => press(dir, false),
-    onPointerCancel: () => press(dir, false),
-    onLostPointerCapture: () => press(dir, false),
-    onContextMenu: (e) => e.preventDefault(),
-  })
-  // letting go of everything if the pad disappears mid-press
-  useEffect(() => () => ['up', 'down', 'left', 'right'].forEach((d) => press(d, false)), []) // eslint-disable-line react-hooks/exhaustive-deps
+/**
+ * Everything on a phone screen while walking, kept to the edges so the garden stays in view:
+ * a line of text and a menu at the top; a joystick and two or three round buttons at the bottom.
+ * While something is being read or looked at, the controls step aside for it.
+ */
+function PhoneControls({ name, progress, quiet, reading, stroll, fast, onStick, onGuide, onSpeed, onPhotos, main, menu, tour, children }) {
+  const [open, setOpen] = useState(false)
+  const [tip, setTip] = useState(true)
+  useEffect(() => { const t = setTimeout(() => setTip(false), 7000); return () => clearTimeout(t) }, [])
+  const away = reading || tour
   return (
-    <div className="gd-pad" role="group" aria-label="Walk">
-      {[['up', 'Walk forward'], ['left', 'Turn left'], ['down', 'Walk back'], ['right', 'Turn right']].map(([dir, name]) => (
-        <button key={dir} type="button" className={`gd-${dir}`} aria-label={name} {...hold(dir)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l7 9H5z" /></svg></button>
-      ))}
+    <div className={`gd-phone${quiet ? ' gd-quiet' : ''}`}>
+      <header>
+        <p aria-live="polite"><strong>{name}</strong><span>{progress}</span></p>
+        <button type="button" className="gd-round" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <EllipsisVertical />}</button>
+      </header>
+      {open && (
+        <>
+          <div className="gd-menuback" onPointerDown={() => setOpen(false)} />
+          <div className="gd-menu">
+            {menu.map(([label, act]) => <button key={label} type="button" onClick={() => { setOpen(false); act() }}>{label}</button>)}
+          </div>
+        </>
+      )}
+
+      <footer>
+        {children}
+        {tour && (
+          <div className="gd-strip" role="status">
+            <p>{tour.caption}<small>{tour.place + 1} of {tour.total}</small></p>
+            <button type="button" className="gd-round" aria-label="Stop the photo walk" onClick={tour.stop}><X /></button>
+            <div>
+              <button type="button" disabled={!tour.place} onClick={() => tour.go(-1)}>Back</button>
+              <button type="button" onClick={tour.larger}>Larger</button>
+              <button type="button" onClick={() => tour.go(1)}>{tour.place + 1 < tour.total ? 'Next' : 'Finish'}</button>
+            </div>
+          </div>
+        )}
+        {!away && (
+          <>
+            {tip && <p className="gd-tip">Joystick walks. Drag anywhere to look.</p>}
+            <div className={`gd-bar${stroll ? ' gd-calm' : ''}`}>
+              <Joystick onMove={onStick} />
+              <div className="gd-side">
+                {main && <button type="button" className="gd-main" onClick={main[1]}>{main[0]}</button>}
+                <div>
+                  {onPhotos && <button type="button" className="gd-round" aria-label="Photo walk" onClick={onPhotos}><Images /></button>}
+                  <button type="button" className="gd-round" aria-label="Walk twice as fast" aria-pressed={fast} onClick={onSpeed}>2x</button>
+                  <button type="button" className="gd-round" aria-label={stroll ? 'Stop guiding' : 'Guide me'} aria-pressed={stroll} onClick={onGuide}><Footprints /></button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </footer>
+    </div>
+  )
+}
+
+/** The one walking control on a phone: push to walk, push sideways to turn. */
+function Joystick({ onMove }) {
+  const base = useRef(null)
+  const knob = useRef(null)
+  const held = useRef(null)
+  const move = (e) => {
+    if (held.current !== e.pointerId) return
+    const r = base.current.getBoundingClientRect(), reach = r.width * 0.36
+    let x = (e.clientX - r.left - r.width / 2) / reach, y = (e.clientY - r.top - r.height / 2) / reach
+    const far = Math.hypot(x, y)
+    if (far > 1) { x /= far; y /= far }
+    knob.current.style.transform = `translate(${x * reach}px, ${y * reach}px)`
+    // a small dead spot in the middle, so a resting thumb does not creep
+    if (far < 0.14) onMove(0, 0); else onMove(x, y)
+  }
+  const letGo = (e) => {
+    if (held.current !== e.pointerId) return
+    held.current = null
+    knob.current.style.transform = ''
+    onMove(0, 0)
+  }
+  // let go if the joystick disappears while held
+  useEffect(() => () => onMove(0, 0), []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div
+      ref={base} className="gd-stick" role="img" aria-label="Joystick: push to walk"
+      onPointerDown={(e) => { if (held.current !== null) return; held.current = e.pointerId; e.currentTarget.setPointerCapture?.(e.pointerId); move(e) }}
+      onPointerMove={move} onPointerUp={letGo} onPointerCancel={letGo} onLostPointerCapture={letGo}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div ref={knob} className="gd-knob" />
     </div>
   )
 }

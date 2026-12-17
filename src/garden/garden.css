@@ -47,8 +47,6 @@
 .gd-chip span{font-size:13px;color:var(--dim)}
 .gd-low{position:absolute;left:0;right:0;bottom:calc(20px + var(--sb));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;padding:0 16px}
 .gd-hint{font-size:13px;color:var(--dim);text-shadow:0 1px 3px rgba(0,0,0,.8);text-align:center}
-.gd-stick{display:none;position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:1.5px solid var(--line);background:rgba(10,14,34,.3);pointer-events:none}
-.gd-knob{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--dim)}
 
 /* paper: the notes and the letter */
 .gd-note,.gd-letter{background:#fff3e0;color:#3b2430;color-scheme:light;box-shadow:0 22px 60px rgba(0,0,0,.5),0 0 60px rgba(255,160,200,.22)}
@@ -70,15 +68,6 @@
 .gd-quiet{opacity:0;transition:opacity 1s}
 .gd-quiet *{pointer-events:none!important}
 .gd-ctl{display:flex;align-items:flex-end;justify-content:center;gap:14px;width:100%}
-/* phones: arrows under the left thumb, everything else under the right */
-.gd-touch .gd-ctl{justify-content:space-between}
-.gd-touch .gd-ctl>.gd-row{justify-content:flex-end;align-content:flex-end;flex:1}
-.gd-pad{flex:none;pointer-events:auto;display:grid;grid-template:repeat(2,56px)/repeat(3,56px);gap:5px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.gd-pad button{background:var(--panel);border:1px solid var(--line);border-radius:16px;display:grid;place-items:center;touch-action:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.gd-pad button:active{background:var(--lamp);border-color:var(--lamp);color:#2a1a04}
-.gd-pad svg{width:24px;height:24px;fill:currentColor}
-.gd-pad .gd-up{grid-area:1/2}.gd-pad .gd-left{grid-area:2/1}.gd-pad .gd-down{grid-area:2/2}.gd-pad .gd-right{grid-area:2/3}
-.gd-pad .gd-left svg{transform:rotate(-90deg)}.gd-pad .gd-down svg{transform:rotate(180deg)}.gd-pad .gd-right svg{transform:rotate(90deg)}
 .gd-tour{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 18px 14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .gd-hint[hidden]{display:none}
 @media (min-width:641px){.gd-tour{flex-direction:row;gap:22px}}
@@ -138,18 +127,68 @@
   .gd-top .gd-pill{padding:8px 13px;font-size:13.5px}
   .gd-chip strong{font-size:18px}
   .gd-note p{font-size:17.5px}
-  .gd-touch .gd-pill{padding:8px 13px;font-size:14px}
   .gd-pic{grid-template-columns:62px minmax(0,1fr)}
   .gd-pic>img{width:62px;height:54px}
   .gd-picrow{gap:4px 9px}
 }
 @media (max-height:460px){
   .gd-hint,.gd-keys,.gd-moon{display:none}
-  .gd-pad{grid-template:repeat(2,46px)/repeat(3,46px)}
-  .gd-tour{flex-direction:row}
+    .gd-tour{flex-direction:row}
   .gd-low{bottom:calc(10px + var(--sb))}
   .gd-note{padding:12px 18px;flex-direction:row;text-align:left;width:min(600px,100%)}
   .gd-note p{font-size:16px;flex:1}
   .gd-note button{flex:none}
+}
+/* ---------- phones while walking ---------- */
+.gd-phone{position:absolute;inset:0;pointer-events:none}
+.gd-phone button{pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.gd-phone header{position:absolute;top:calc(8px + var(--st));left:calc(14px + var(--sl));right:calc(10px + var(--sr));display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.gd-phone header p{min-width:0;padding-top:3px;text-shadow:0 1px 4px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.6)}
+.gd-phone header strong{display:block;font:italic 300 18px/1.2 var(--display);color:#fff7ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gd-phone header span{display:block;font-size:13px;line-height:1.35;color:rgba(241,236,247,.9)}
+.garden-root .gd-round{flex:none;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:15px;color:var(--ink);background:rgba(10,14,34,.42);border:1px solid rgba(241,236,247,.24)}
+.gd-round svg{width:21px;height:21px}
+.garden-root .gd-round[aria-pressed="true"]{background:var(--lamp);border-color:var(--lamp);color:#2a1a04}
+.gd-menuback{position:absolute;inset:0;pointer-events:auto}
+.gd-menu{position:absolute;top:calc(58px + var(--st));right:calc(10px + var(--sr));width:min(230px,calc(100% - 20px));max-height:calc(100% - 70px);overflow-y:auto;background:rgba(10,14,34,.94);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.garden-root .gd-menu button{display:block;width:100%;min-height:44px;padding:10px 14px;text-align:left;background:none;border:0;border-radius:11px}
+.garden-root .gd-menu button:active{background:rgba(241,236,247,.12)}
+.gd-phone footer{position:absolute;left:calc(14px + var(--sl));right:calc(12px + var(--sr));bottom:calc(14px + var(--sb));display:flex;flex-direction:column;align-items:center}
+.gd-bar{width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;transition:opacity .6s}
+.gd-calm{opacity:.5}
+.gd-side{min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.gd-side>div{display:flex;gap:8px}
+.garden-root .gd-side .gd-main{padding:10px 18px;font-size:15px;max-width:100%}
+.gd-stick{flex:none;position:relative;width:98px;height:98px;border-radius:50%;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;border:1.5px solid rgba(241,236,247,.28);background:rgba(10,14,34,.24)}
+.gd-knob{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:rgba(241,236,247,.72);pointer-events:none}
+.gd-tip{font-size:13.5px;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.9);margin-bottom:12px;animation:gd-tip 7s both}
+@keyframes gd-tip{0%{opacity:0}8%,82%{opacity:1}100%{opacity:0;visibility:hidden}}
+.gd-phone .gd-note{width:min(420px,100%);margin:0;padding:16px 18px 14px;gap:12px}
+.gd-phone .gd-note p{font-size:17px}
+/* the photo walk: one slim strip under the picture */
+.gd-strip{pointer-events:auto;width:min(420px,100%);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;background:rgba(10,14,34,.72);border:1px solid var(--line);border-radius:18px;padding:8px 8px 8px 16px}
+.gd-strip p{font:italic 300 18px/1.25 var(--display);color:#fff7ec;overflow-wrap:anywhere}
+.gd-strip small{font:500 13px/1 var(--body);color:var(--dim);margin-left:10px;white-space:nowrap}
+.gd-strip>div{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-left:-8px}
+.garden-root .gd-strip>div button{min-height:42px;background:rgba(241,236,247,.1);border:0;border-radius:12px}
+@media (max-height:460px){
+  .gd-phone header p{display:flex;align-items:baseline;gap:12px}
+  .gd-side{flex-direction:row;align-items:flex-end}
+  .gd-stick{width:92px;height:92px}
+  .gd-strip{width:auto;grid-template-columns:minmax(0,auto) auto auto;padding:6px 6px 6px 16px}
+  .gd-strip>div{grid-column:2;grid-row:1;margin:0;grid-template-columns:repeat(3,auto)}
+  .garden-root .gd-strip>div button{padding:0 16px}
+  .gd-phone .gd-note{width:min(600px,100%);padding:10px 16px}
+  .gd-phone .gd-note p{font-size:16px}
+  .gd-start{width:min(420px,calc(100% - 32px));padding:14px 20px 8px;gap:8px}
+  .gd-start h1{font-size:23px}
+}
+/* the opening card on a phone leaves the garden showing above it */
+@media (max-width:640px){
+  .gd-start{padding:16px 18px 8px;gap:9px;border-radius:18px}
+  .gd-start .gd-moon{display:none}
+  .gd-start h1{font-size:25px}
+  .gd-start p{font-size:14.5px}
+  .gd-start button{padding-top:10px;padding-bottom:10px}
 }
 @media (prefers-reduced-motion:reduce){.garden-root *{animation:none!important;transition:none!important}}
