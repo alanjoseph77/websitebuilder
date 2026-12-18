@@ -88,7 +88,7 @@ export default function SurpriseWalkSection({ onOpen }) {
             </div>
           </div>
           <div className="sw-art">
-            <img src="/assets/img/garden_name.jpg" width="1600" height="1000" loading="lazy" alt="A red wooden bridge at night under the northern lights, with the name Meera written in points of light above it" />
+            <img src="/assets/img/garden_name.jpg" width="1600" height="1000" loading="lazy" alt="The view from the cherry tree over the red bridge, with the name Meera written in points of light in the night sky" />
             <img className="sw-room" src="/assets/img/garden_house.jpg" width="1000" height="660" loading="lazy" alt="Inside the surprise house: a birthday cake, wrapped gifts, balloons, pictures on the walls and a banner that reads For Meera" />
           </div>
         </div>
@@ -105,11 +105,11 @@ export default function SurpriseWalkSection({ onOpen }) {
             <figcaption><strong>The little house</strong>Pick a birthday, love, friends or family room and make it theirs.</figcaption>
           </figure>
           <figure>
-            <img src="/assets/img/garden_fireworks.jpg" width="1200" height="750" loading="lazy" alt="Fireworks over the pond and blossom tree, with the name Meera spelled out in sparks" />
+            <img src="/assets/img/garden_fireworks.jpg" width="1200" height="750" loading="lazy" alt="A lantern-lit fireworks deck by the pond, with the name Meera spelled out in sparks above it" />
             <figcaption><strong>The fireworks</strong>A hanabi show from the deck by the pond, ending with their name.</figcaption>
           </figure>
           <figure>
-            <img src="/assets/img/garden_tree.jpg" width="1200" height="750" loading="lazy" alt="A red bridge leading over a pond to a glowing pink blossom tree under the stars" />
+            <img src="/assets/img/garden_tree.jpg" width="1200" height="750" loading="lazy" alt="A red arched bridge between stone lanterns, leading over a lotus pond to a glowing cherry tree under the stars" />
             <figcaption><strong>The blossom tree</strong>Across the bridge, where your letter is waiting.</figcaption>
           </figure>
         </div>

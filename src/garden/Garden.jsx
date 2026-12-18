@@ -3,14 +3,16 @@ import { startGarden } from './startGarden'
 import Editor from './Editor'
 import { EllipsisVertical, Footprints, Images, X } from 'lucide-react'
 import { artImage } from './art'
-import { forWalking, loadDraft, loadPhotos, saveDraft, savePhotos } from './surprise'
+import { SCREEN_AT, forWalking, loadDraft, loadPhotos, saveDraft, savePhotos } from './surprise'
 import { loadImage } from '../cloud/share'
 import './garden.css'
 
-const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:ital,wght@0,300;0,400;1,300&family=Figtree:wght@400;500;600&display=swap'
+const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300&family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600&display=swap'
 const isTouch = () => window.matchMedia('(pointer:coarse)').matches
 
 // what the 3D house needs to know; the words themselves stay here in React
+/* what the photo screen plays: its pictures, the words at the end and who it is for */
+const screenOf = (w) => ({ ...(w.screen || {}), on: !!(w.screen && w.screen.on), name: w.to })
 const roomOf = ({ house }) => ({ ...house, gifts: house.gifts.length, wishes: house.wishes.length, frames: house.frames.map((f) => ({ art: f.art, img: null })) })
 
 const ACTIONS = {
@@ -98,6 +100,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
       noteCount: walk.notes.length,
       house: roomOf(walk),
       show: walk.show,
+      screen: screenOf(walk),
       on: {
         onNote: (i, n) => { setNote(i); setFound(n) },
         onNoteClose: () => setNote(-1),
@@ -143,7 +146,8 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
   useEffect(() => {
     if (!gift || !photo) return undefined
     let live = true
-    gift.house.frames.forEach((_, i) => photo(i).then((src) => {
+    const want = gift.house.frames.map((_, i) => i).concat((gift.screen?.pics || []).map((_, i) => SCREEN_AT + i))
+    want.forEach((i) => photo(i).then((src) => {
       if (live && src) setPhotos((p) => { const n = [...p]; n[i] = src; return n })
     }))
     return () => { live = false }
@@ -151,12 +155,20 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
 
   // hang whatever photos have arrived
   const hung = useRef([])
-  const hang = () => walk.house.frames.forEach((_, i) => {
-    const src = photos[i]
-    if (!src || hung.current[i] === src) return
-    hung.current[i] = src
-    loadImage(src).then((img) => { if (hung.current[i] === src) garden.current?.setPhoto(i, img) }, () => {})
-  })
+  const hang = () => {
+    walk.house.frames.forEach((_, i) => {
+      const src = photos[i]
+      if (!src || hung.current[i] === src) return
+      hung.current[i] = src
+      loadImage(src).then((img) => { if (hung.current[i] === src) garden.current?.setPhoto(i, img) }, () => {})
+    })
+    ;(walk.screen?.on ? walk.screen.pics : []).forEach((_, i) => {
+      const k = SCREEN_AT + i, src = photos[k]
+      if (!src || hung.current[k] === src) return
+      hung.current[k] = src
+      loadImage(src).then((img) => { if (hung.current[k] === src) garden.current?.setScreenPhoto(i, img) }, () => {})
+    })
+  }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!editing) hang() }, [photos, editing])
 
@@ -164,7 +176,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
 
   // back to the first stone with every note sealed again
   const rewind = () => {
-    garden.current?.reset({ name: walk.to, noteCount: walk.notes.length, house: roomOf(walk), show: walk.show })
+    garden.current?.reset({ name: walk.to, noteCount: walk.notes.length, house: roomOf(walk), show: walk.show, screen: screenOf(walk) })
     hung.current = []
     setFocus(null); setCard(null); setFrame(-1); setAtHouse(false); setInside(false); setSurprise(false)
     setTour(null); setShowing(false); setShown(false); setAtDeck(false)
@@ -323,7 +335,7 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
       <p>{line}</p>
       {!touch && !failed && (
         <ul className="gd-keys" aria-label="Controls">
-          <li><kbd>WASD</kbd> walk</li><li><kbd>Mouse</kbd> look</li><li><kbd>F</kbd> guide me</li><li><kbd>M</kbd> mute</li>
+          <li><kbd>Mouse</kbd> look round</li><li><kbd>WASD</kbd> walk</li><li><kbd>F</kbd> guide me</li><li><kbd>M</kbd> mute</li>
         </ul>
       )}
       {failed && <p className="gd-err">This browser could not start 3D graphics, so the garden cannot be drawn here. Try a recent version of Chrome, Safari or Edge.</p>}

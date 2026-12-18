@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ARTS, artImage } from './art'
-import { CENTRES, LIMITS, MAX, MAX_NOTES, PRESETS, ROOM_STYLES, TUNES, forWalking, surpriseLink, tidy } from './surprise'
+import { CENTRES, LIMITS, MAX, MAX_NOTES, PRESETS, ROOM_STYLES, SCREEN_AT, SCREEN_WORDS, TUNES, forWalking, surpriseLink, tidy } from './surprise'
 import { eraseShared, explain, linkFor, madeLinks, shareOnline, sharingReady, shrinkPhoto } from '../cloud/share'
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -31,15 +31,20 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
     set({ kind, notes: same(draft.notes, old.notes) ? next.notes : draft.notes, letter: draft.letter === old.letter ? next.letter : draft.letter, house: h, show: same(show, old.show) ? next.show : show })
   }
 
-  const setPhoto = (i, value) => setPhotos((p) => { const n = house.frames.map((_, k) => p[k] || null); n[i] = value; return n })
+  const screen = draft.screen
+  const setScreen = (patch) => setDraft((d) => { setStatus(''); setLink(''); return tidy({ ...d, screen: { ...d.screen, ...patch } }) })
+  // the house's photos sit at 0..9 and the screen's at SCREEN_AT..; both keep their places
+  const setPhoto = (i, value) => setPhotos((p) => { const n = Array.from({ length: SCREEN_AT + MAX.screen }, (_, k) => p[k] || null); n[i] = value; return n })
   const choosePhoto = async (i, file) => {
     if (!file) return
     setStatus(''); setLink('')
     try { setPhoto(i, await shrinkPhoto(file)) } catch (e) { setStatus(explain(e.kind ? e : { kind: 'picture' })) }
   }
-  const removeFrame = (i) => { setPhotos((p) => p.filter((_, k) => k !== i)); setHouse({ frames: house.frames.filter((_, k) => k !== i) }) }
+  const dropPhoto = (from, i, count) => setPhotos((p) => { const n = Array.from({ length: SCREEN_AT + MAX.screen }, (_, k) => p[k] || null); n.splice(from + i, 1); n.splice(from + count - 1, 0, null); return n })
+  const removeFrame = (i) => { dropPhoto(0, i, SCREEN_AT); setHouse({ frames: house.frames.filter((_, k) => k !== i) }) }
+  const removePic = (i) => { dropPhoto(SCREEN_AT, i, MAX.screen); setScreen({ pics: screen.pics.filter((_, k) => k !== i) }) }
 
-  const usedPhotos = house.on ? house.frames.map((_, i) => photos[i] || null) : []
+  const usedPhotos = Array.from({ length: SCREEN_AT + MAX.screen }, (_, k) => (k < SCREEN_AT ? (house.on && k < house.frames.length ? photos[k] || null : null) : (screen.on && k - SCREEN_AT < screen.pics.length ? photos[k] || null : null)))
   const hasPhotos = usedPhotos.some(Boolean)
 
   // the last link is reused until something changes
@@ -135,6 +140,35 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
             <Lines name="gift" items={house.gifts} max={MAX.gifts} limit={LIMITS.gift} least={0} onChange={(gifts) => setHouse({ gifts })} />
             <h3>In the jar of wishes</h3>
             <Lines name="wish" items={house.wishes} max={MAX.wishes} limit={LIMITS.wish} least={0} rows={1} onChange={(wishes) => setHouse({ wishes })} />
+          </>
+        )}
+      </Part>
+
+      <Part title="The photo screen" detail={screen.on ? `${screen.pics.length} of ${MAX.screen} pictures` : 'Off'} open>
+        <label className="gd-check"><input type="checkbox" checked={screen.on} onChange={(e) => setScreen({ on: e.target.checked })} /> A screen in the garden that plays your photos, then a celebration</label>
+        {screen.on && (
+          <>
+            <label>Words at the end
+              <input value={screen.title} maxLength={LIMITS.words} placeholder={SCREEN_WORDS[draft.kind][0]} onChange={(e) => setScreen({ title: e.target.value })} />
+            </label>
+            {screen.pics.map((f, i) => (
+              <div className="gd-pic" key={i}>
+                <img src={photos[SCREEN_AT + i] || artImage(f.art)} alt="" />
+                <div>
+                  <input aria-label={`Screen picture ${i + 1} caption`} placeholder="Caption" value={f.caption} maxLength={LIMITS.caption} onChange={(e) => setScreen({ pics: screen.pics.map((x, k) => (k === i ? { ...x, caption: e.target.value } : x)) })} />
+                  <div className="gd-picrow">
+                    <label className="gd-file">{photos[SCREEN_AT + i] ? 'Change photo' : 'Add photo'}
+                      <input type="file" accept="image/*" aria-label={`Photo for screen picture ${i + 1}`} onChange={(e) => { choosePhoto(SCREEN_AT + i, e.target.files[0]); e.target.value = '' }} />
+                    </label>
+                    {photos[SCREEN_AT + i]
+                      ? <button type="button" className="gd-link" onClick={() => setPhoto(SCREEN_AT + i, null)}>Take photo off</button>
+                      : <button type="button" className="gd-link" onClick={() => setScreen({ pics: screen.pics.map((x, k) => (k === i ? { ...x, art: (x.art + 1) % ARTS.length } : x)) })}>Next drawing</button>}
+                    <button type="button" className="gd-link" aria-label={`Remove screen picture ${i + 1}`} onClick={() => removePic(i)}>Remove</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {screen.pics.length < MAX.screen && <button type="button" className="gd-pill gd-add" onClick={() => setScreen({ pics: [...screen.pics, { art: screen.pics.length % ARTS.length, caption: '' }] })}>Add a picture</button>}
           </>
         )}
       </Part>

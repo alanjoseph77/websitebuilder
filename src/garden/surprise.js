@@ -12,7 +12,11 @@ const HASH = '#w='
 const OLD_HASH = '#walk=' // the long links made before; they still open
 
 export const MAX_NOTES = 6
-export const MAX = { gifts: 3, frames: 8, wishes: 5 }
+export const MAX = { gifts: 3, frames: 8, wishes: 5, screen: 10 }
+/* photos for the screen are kept after the house's: photos[SCREEN_AT + i] belongs to screen picture i */
+export const SCREEN_AT = 10
+/* what the screen says at the end, and the same in Japanese on the banner */
+export const SCREEN_WORDS = { love: ['I love you', '愛してる'], friend: ['Thank you, friend', 'ありがとう'], family: ['We love you', '大好き'], birthday: ['Happy Birthday', 'お誕生日おめでとう'] }
 export const LIMITS = { to: 24, from: 24, note: 180, letter: 700, banner: 18, words: 20, gift: 180, caption: 60, wish: 100 }
 
 export const ROOM_STYLES = { birthday: 'Birthday', love: 'Love', friend: 'Friends', family: 'Family' }
@@ -98,6 +102,7 @@ export const PRESETS = {
 
 const NO_SHOW = { on: false, words: '' }
 const NO_HOUSE = { on: false, gifts: [], frames: [], wishes: [] }
+const NO_SCREEN = { on: false, title: '', pics: [] }
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
 
@@ -123,6 +128,12 @@ function tidyHouse(raw, kind) {
   }
 }
 
+function tidyScreen(raw, kind) {
+  const o = raw && typeof raw === 'object' ? raw : { on: true, title: SCREEN_WORDS[kind][0], pics: pictures('', '', '') }
+  const pics = (Array.isArray(o.pics) ? o.pics : []).slice(0, MAX.screen).map((f) => ({ art: ARTS[f?.art] ? Number(f.art) : 0, caption: text(f?.caption, LIMITS.caption) }))
+  return { on: o.on !== false, title: text(o.title, LIMITS.words), pics, sub: text(o.sub, 12), birthday: !!o.birthday }
+}
+
 /** Keep only the fields we know, at lengths the cards can show. */
 export function tidy(raw) {
   const o = raw && typeof raw === 'object' ? raw : {}
@@ -135,6 +146,7 @@ export function tidy(raw) {
     notes: notes.length ? notes : [''],
     house: tidyHouse(o.house, kind),
     show: tidyShow(o.show, kind),
+    screen: tidyScreen(o.screen, kind),
     letter: typeof o.letter === 'string' ? text(o.letter, LIMITS.letter) : PRESETS[kind].letter,
   }
 }
@@ -146,11 +158,12 @@ export function forWalking(s) {
   return {
     ...s, to: s.to.trim(), from: s.from.trim(), notes: filled(s.notes), letter: s.letter.trim(),
     show: { ...s.show, words: s.show.words.trim() },
+    screen: { ...s.screen, title: s.screen.title.trim() || SCREEN_WORDS[s.kind][0], sub: s.screen.sub || SCREEN_WORDS[s.kind][1], birthday: s.screen.sub ? s.screen.birthday : s.kind === 'birthday' },
     house: { ...s.house, banner: s.house.banner.trim() || (s.to.trim() ? `For ${s.to.trim()}` : ''), gifts: filled(s.house.gifts), wishes: filled(s.house.wishes) },
   }
 }
 /** Read back a walk that was shared, trusting nothing about its shape. */
-export const fromShare = (raw) => forWalking(tidy({ ...raw, letter: raw?.letter || '', house: raw?.house || NO_HOUSE, show: raw?.show || NO_SHOW }))
+export const fromShare = (raw) => forWalking(tidy({ ...raw, letter: raw?.letter || '', house: raw?.house || NO_HOUSE, show: raw?.show || NO_SHOW, screen: raw?.screen || NO_SCREEN }))
 
 export function loadDraft() {
   try { return tidy(JSON.parse(localStorage.getItem(STORE))) } catch { return tidy(null) }
@@ -173,11 +186,11 @@ export function surpriseLink(s) {
   const w = forWalking(s)
   // a banner left blank is filled in from the name again on the other side
   const house = { ...w.house, banner: s.house.banner.trim() }
-  return `${window.location.origin}${window.location.pathname}${HASH}${pack([4, w.to, w.from, w.notes, w.letter, house, w.show])}`
+  return `${window.location.origin}${window.location.pathname}${HASH}${pack([4, w.to, w.from, w.notes, w.letter, house, w.show, w.screen])}`
 }
 
 // a link that was cut short opens an empty garden, never the starter notes as if someone had written them
-const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '', house: NO_HOUSE, show: NO_SHOW } }
+const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '', house: NO_HOUSE, show: NO_SHOW, screen: NO_SCREEN } }
 
 /** Read a surprise out of the address bar. Returns null when there is none. */
 export function surpriseFromAddress() {
@@ -190,9 +203,9 @@ export function surpriseFromAddress() {
     return BROKEN
   }
 }
-function read([version, to, from, notes, letter, house, show], versions) {
+function read([version, to, from, notes, letter, house, show, screen], versions) {
   if (!versions.includes(version) || !Array.isArray(notes)) return BROKEN
-  return { gift: fromShare({ to, from, notes, letter, house, show }) }
+  return { gift: fromShare({ to, from, notes, letter, house, show, screen }) }
 }
 
 export function clearAddress() {
