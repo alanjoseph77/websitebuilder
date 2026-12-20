@@ -84,3 +84,16 @@
   .x-fields{grid-template-columns:1fr}
   #x-ded{font-size:13px}
 }
+
+/* sample card: what QR codes and shared posts open */
+#x-own{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#x-own .cta{padding:10px 18px;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.45);text-decoration:none}
+#x-own .cta small{font:600 11px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-left:6px}
+#x-own span{font-size:12px;color:var(--cream);opacity:.85;text-shadow:0 1px 6px rgba(0,0,0,.8);padding-left:4px}
+#top.signing #x-own{display:none}
+body.x-sample #notice{display:none!important}
+#x-others{display:flex;gap:8px;padding:6px;border-radius:14px;background:rgba(13,11,20,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#x-others a{display:block;width:54px;height:38px;border-radius:8px;overflow:hidden;border:2px solid transparent;opacity:.75}
+#x-others a.on{border-color:var(--gold);opacity:1}
+#x-others img{width:100%;height:100%;object-fit:cover;display:block}
+#top.signing~#dock #x-others,#top.signing~#dock #x-ded{display:none}
