@@ -33,6 +33,13 @@ SiteForge bridges the gap between no-code website design and interactive 3D virt
 - Digital Guestbook Download: Creators can download all wishes anytime as a formatted `.txt` keepsake or structured `.csv` spreadsheet.
 - Zero-backend URL sharing: Entire museum configs, avatars, themes, and cloud board IDs compress into client-side URL hashes (`#museum=gz_...`) using native gzip `CompressionStream`.
 
+### 4. Pop-Up Cards a Whole Group Signs (https://studio.otaga.in/card/)
+- Free 3D pop-up greeting cards: A Christmas Spectacular (toy theatre), Santa's Workshop, Silent Night Village and Star Lantern Street, plus farewell, work anniversary and new baby designs.
+- One link for everyone: friends open it, add a drawn or typed note, and pass the link on. New notes appear live on everyone's card.
+- Optional Christmas Day opening: friends sign now and the recipient's own link opens on 25 December.
+- Picture for Instagram: one tap makes a Story or Post image of the card with a QR code and a caption to paste.
+- Privacy: card words and notes are encrypted in the browser; the key is only in the link. Cards close on 31 January.
+
 ## Technical Stack & Architecture
 - **Frontend Framework**: React 18 with Vite 5.
 - **3D Graphics Engine**: Three.js (r149) + WebGL 2 + custom post-processing shaders.

@@ -401,6 +401,11 @@ function BuilderUI({ setActiveProjectId, setShowEditor }) {
   )
 }
 
+// The pop-up cards are their own static page (public/card). If a host ever hands /card to the app, send it there.
+if (typeof window !== 'undefined' && /^\/card\/?$/.test(window.location.pathname)) {
+  window.location.replace('/card/index.html' + window.location.search + window.location.hash)
+}
+
 export default function App() {
   const [activeProjectId, setActiveProjectId] = useState(null)
   const [showEditor, setShowEditor] = useState(false)
