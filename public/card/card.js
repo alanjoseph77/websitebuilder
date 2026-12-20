@@ -11,10 +11,12 @@
  * visitors never see a login, but each device gets an id, so only you can change your own note and only the
  * person who made the card can hide notes or delete it. See CARDS-SETUP.md.
  *
+ * cardMakers/{uid} holds when that device last made a card, so the rules can allow one new card every 30 seconds.
+ *
  * Database layout, cards/{id}:
  *   o        the maker's id (anonymous sign-in uid)
  *   c        the card settings, sealed: { design, to, from, msg, openOn, made }
- *   e        when the card closes (ms since 1970); after that nobody can read or sign it
+ *   e        when signing closes (ms since 1970); after that the card is read-only, and a year later it can't be opened
  *   n/{uid}  one person's note, sealed: { name, items, at }
  *   h/{uid}  true when the maker has hidden that person's note
  */
@@ -34,6 +36,7 @@
   const SHORT = MAKE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')
   const HANDLE = '@otaga.in'
   const ready = () => Boolean(DB && KEY && window.crypto && window.crypto.subtle)
+  const KEEP = 365 * 864e5 // a card stays readable this long after signing closes (matches database.rules.json)
 
   const DESIGNS = [
     { id: 'christmas', label: 'A Christmas Spectacular', blurb: 'A festive toy theatre', group: 'Christmas' },
@@ -91,7 +94,7 @@
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => { t.hidden = true }, ms)
   }
-  const fmtDate = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+  const fmtDate = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long', ...(new Date(ms).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
 
   /* ------------------------------------------------------------------ sign-in (anonymous) */
   const AUTH_KEY = 'otagacard.auth.v1'
@@ -142,7 +145,7 @@
 
   /* ------------------------------------------------------------------ my cards (this device) */
   const MINE = 'otagacard.mine.v1'
-  const myCards = () => store.get(MINE, []).filter((c) => c && c.e > Date.now())
+  const myCards = () => store.get(MINE, []).filter((c) => c && c.e + KEEP > Date.now())
   function rememberCard(entry) {
     store.set(MINE, [entry, ...myCards().filter((c) => c.id !== entry.id)].slice(0, 40))
   }
@@ -155,7 +158,7 @@
     return m ? { id: m[1], key: m[2], recipient: !!m[3] } : null
   }
   function closesAt(now = new Date()) {
-    // Christmas cards close on 31 January; anything else stays open for 45 days.
+    // Signing on Christmas cards closes on 31 January; anything else stays open for 45 days.
     const m = now.getMonth()
     if (m >= 10 || m === 0) {
       const y = m === 0 ? now.getFullYear() : now.getFullYear() + 1
@@ -279,7 +282,7 @@
   function gone() {
     try { stream && stream.close() } catch { /* fine */ }
     clearInterval(pollTimer)
-    showMessage('This card has closed', 'It was deleted or its time is up. You can make a new one in a minute.', true)
+    showMessage('This card is no longer here', 'It was deleted, or it closed more than a year ago. You can make a new one in a minute.', true)
   }
 
   /* the storage the 3D card expects (same shape as Claude's artifact storage) */
@@ -335,7 +338,7 @@
       id: async () => myUid(),
       can: async () => !S.closed && !!myUid(),
       isOwner: async () => S.owner,
-      canEdit: async () => S.owner,
+      canEdit: async () => S.owner && !S.closed,
       profiles: async (ids) => Object.fromEntries(ids.map((i) => [i, { name: S.notes.get(i)?.name || '' }])),
     }
     window.claude = { use: async (name) => (name === 'db' ? db : name === 'user' ? user : null) }
@@ -448,7 +451,7 @@
       if (e.code === 'permission_denied') raw = null
       else return showMessage('Could not load the card', 'Check your connection and reload the page.', false)
     }
-    if (!raw || !raw.c) return showMessage('This card has closed', 'It was deleted or its time is up. You can make a new one in a minute.', true)
+    if (!raw || !raw.c) return showMessage('This card is no longer here', 'It was deleted, or it closed more than a year ago. You can make a new one in a minute.', true)
     try { S.cfg = await unseal(S.key, raw.c) } catch { return showMessage('This link is not complete', 'Ask the person who sent it to copy it again.', true) }
     warmUp(S.cfg.design)
     S.closed = !(raw.e > Date.now())
@@ -533,11 +536,12 @@
     // ask for a name the first time someone signs
     document.addEventListener('click', (e) => {
       const b = e.target.closest && e.target.closest('#b-sign')
-      if (!b || !S.id || myName()) return
+      if (!b || !S.id || S.closed || myName()) return
       e.preventDefault()
       e.stopImmediatePropagation()
       askName(() => b.click())
     }, true)
+    if (S.id && S.closed) setTimeout(() => toast(`Signing closed on ${fmtDate(S.e)}. You can still open the card and read every note.`, 6000), 1200)
     if (S.id && sessionStorage.getItem('otagacard.justMade') === S.id) {
       sessionStorage.removeItem('otagacard.justMade')
       setTimeout(openShare, 900)
@@ -621,7 +625,7 @@
       <p>Anyone with the link can sign, and can pass it on to more people.</p>
       ${row(forThem ? 'Link for friends to sign' : 'Card link', friends, false)}
       ${forThem && S.owner ? row(`Link for ${esc(S.cfg.to || 'them')} \u00b7 opens ${fmtDate(S.cfg.openOn)}`, forThem, true) : ''}
-      <p class="x-small">The card stays open until ${fmtDate(S.e)}. Notes are locked, and only people with the link can read them.</p>`)
+      <p class="x-small">${S.closed ? `Signing closed on ${fmtDate(S.e)}, but the card can still be read until ${fmtDate(S.e + KEEP)}.` : `Friends can sign until ${fmtDate(S.e)}, and the card can be read until ${fmtDate(S.e + KEEP)}.`} Notes are locked, and only people with the link can read them.</p>`)
     m.querySelectorAll('.x-copy').forEach((b) => {
       b.onclick = async () => {
         try { await navigator.clipboard.writeText(b.dataset.l); b.textContent = 'Copied' } catch { b.previousElementSibling.select() }
@@ -666,7 +670,7 @@
         <li>Everyone with the link sees every note. Tap a note to see who left it, or tap the count to see everyone.</li>
         <li>Tap <b>Share</b> to send the link on. Anyone who has it can sign, so friends can pass it along.</li>
         <li>Tap <b>Picture</b> to make an image for Instagram or your status.</li>
-        ${S.e ? `<li>The card stays open until <b>${fmtDate(S.e)}</b>.</li>` : ''}`
+        ${S.e ? (S.closed ? `<li>Signing closed on <b>${fmtDate(S.e)}</b>. The card can still be read until ${fmtDate(S.e + KEEP)}.</li>` : `<li>Friends can sign until <b>${fmtDate(S.e)}</b>. After that the card can still be read for a year.</li>`) : ''}`
     }
     const own = $('how-owner')
     if (own) {
@@ -861,10 +865,14 @@
       <p class="x-small">Tip: open the card and turn it to the view you like first. We copy a caption with <b>${HANDLE}</b> for you to paste.</p>`, { wide: true })
     let kind = 'story'
     let blob = null
+    let url = ''
+    let pending = null // resolves once the current picture's file is ready
     const draw = () => {
       const c = makePicture(kind)
-      $('x-img').src = c.toDataURL('image/jpeg', 0.9)
-      c.toBlob((b) => { blob = b }, 'image/jpeg', 0.92)
+      url = c.toDataURL('image/jpeg', 0.9)
+      $('x-img').src = url
+      blob = null
+      pending = new Promise((res) => c.toBlob((b) => { blob = b; res(b) }, 'image/jpeg', 0.92))
     }
     m.querySelectorAll('.x-tabs button').forEach((b) => {
       b.onclick = () => {
@@ -873,9 +881,22 @@
         draw()
       }
     })
+    const picReady = async () => blob || (pending && (await pending))
     const file = () => new File([blob], `otaga-card-${kind}.jpg`, { type: 'image/jpeg' })
     const copyCaption = async () => { try { await navigator.clipboard.writeText(caption()); return true } catch { return false } }
-    const save = () => {
+    // Apps like Instagram, WhatsApp and Facebook open links in their own browser, where downloads often do
+    // nothing. There (and on any phone where sharing a file isn't offered) we show the picture big instead,
+    // so it can be saved by pressing and holding it.
+    const inApp = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|WhatsApp|Line\/|Snapchat|; wv\)/i.test(navigator.userAgent)
+    const touch = matchMedia('(pointer:coarse)').matches
+    const showToSave = (copied) => {
+      modal('x-savebox', `
+        <h2>Save your picture</h2>
+        <p>Press and hold the picture, then choose <b>Save</b> or <b>Add to Photos</b>.</p>
+        <div class="x-prev"><img src="${url}" alt="Your card picture" style="-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto"></div>
+        <p class="x-small">${copied ? `The caption with <b>${HANDLE}</b> is copied, ready to paste. ` : ''}${inApp ? 'If saving doesn\u2019t work here, open this page in Chrome or Safari from this app\u2019s menu and try again.' : ''}</p>`, { wide: true })
+    }
+    const download = () => {
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
       a.download = `otaga-card-${kind}.jpg`
@@ -883,24 +904,32 @@
       a.click()
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000)
     }
-    $('x-sendpic').onclick = async () => {
-      if (!blob) return
-      const copied = await copyCaption()
-      const f = file()
-      if (navigator.canShare && navigator.canShare({ files: [f] })) {
-        try {
-          await navigator.share({ files: [f], title: 'My card', text: caption() })
-          if (copied) toast(`Caption copied with ${HANDLE}. Paste it in Instagram.`)
-          return
-        } catch (e) { if (e && e.name === 'AbortError') return }
-      }
-      save()
+    // on a computer the download works, so save the file; on a phone, or inside another app, show it to save
+    const save = (copied) => {
+      if (inApp || touch) return showToSave(copied)
+      download()
       toast(copied ? `Picture saved and caption copied. Post it on Instagram and tag ${HANDLE}!` : 'Picture saved. Post it on Instagram!')
     }
+    $('x-sendpic').onclick = async () => {
+      if (!(await picReady())) return
+      const f = file()
+      if (!inApp && navigator.canShare && navigator.canShare({ files: [f] })) {
+        // start copying the caption and open the share sheet in the same tap, so the browser allows both
+        const copying = copyCaption()
+        try {
+          await navigator.share({ files: [f], title: 'My card', text: caption() })
+          if (await copying) toast(`Caption copied with ${HANDLE}. Paste it in Instagram.`)
+          return
+        } catch (e) {
+          if (e && e.name === 'AbortError') return
+          return save(await copying)
+        }
+      }
+      save(await copyCaption())
+    }
     $('x-savepic').onclick = async () => {
-      if (!blob) return
-      save()
-      if (await copyCaption()) toast(`Picture saved. Caption with ${HANDLE} copied.`)
+      if (!(await picReady())) return
+      save(await copyCaption())
     }
     setTimeout(draw, 30)
   }
@@ -987,7 +1016,8 @@
           made: Date.now(),
         }
         const e2 = closesAt()
-        await rest('PUT', `cards/${id}`, { o: me.uid, c: await seal(key, cfg), e: e2 })
+        // one update writes the card and this device's "last made" time; the rules allow one new card every 30 seconds
+        await rest('PATCH', '', { [`cards/${id}`]: { o: me.uid, c: await seal(key, cfg), e: e2 }, [`cardMakers/${me.uid}`]: { '.sv': 'timestamp' } })
         rememberCard({ id, key: keyText, to: cfg.to, design: cfg.design, e: e2, made: cfg.made })
         sessionStorage.setItem('otagacard.justMade', id)
         location.hash = `c=${id}.${keyText}`
@@ -997,6 +1027,8 @@
         btn.textContent = 'Create card'
         $('x-err').textContent = err.code === 'offline'
           ? 'You seem to be offline. Check your connection and try again.'
+          : err.code === 'permission_denied'
+            ? 'You just made a card. Wait half a minute, then try again.'
           : err.code === 'setup' || err.code === 'auth'
             ? 'Card sharing is not switched on yet. Please try again later.'
             : 'Something went wrong. Please try again.'
