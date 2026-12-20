@@ -355,6 +355,7 @@
     S.id = a.id
     S.keyText = a.key
     S.recipient = a.recipient
+    warmUp(null)
     try { S.key = await openKey(fromUrl(a.key)) } catch { return showMessage('This link is not complete', 'Ask the person who sent it to copy it again.', true) }
     let raw
     try {
@@ -365,6 +366,7 @@
     }
     if (!raw || !raw.c) return showMessage('This card has closed', 'It was deleted or its time is up. You can make a new one in a minute.', true)
     try { S.cfg = await unseal(S.key, raw.c) } catch { return showMessage('This link is not complete', 'Ask the person who sent it to copy it again.', true) }
+    warmUp(S.cfg.design)
     S.closed = !(raw.e > Date.now())
     // sign in quietly so this device can sign; if that fails the card still opens to read
     try { await signIn() } catch (e) { console.warn('sign-in failed', e) }
@@ -381,9 +383,32 @@
     startLive()
   }
 
+  const ENGINE = 'app.js?v=' + (window.OTAGA_CARD_VERSION || '3')
+  const phone = matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 820
+  const PICS = {
+    christmas: ['workshop_hero.webp', 'theatre_snowman.webp', 'theatre_gifts.webp'],
+    workshop: ['workshop_sky.jpg', 'workshop_cover.jpg', 'workshop_far.webp', 'workshop_mid.webp', 'workshop_front.webp', 'workshop_hero.webp'],
+    village: ['village_sky.jpg', 'village_cover.jpg', 'village_far.webp', 'village_mid.webp', 'village_front.webp', 'village_hero.webp'],
+    lantern: ['lantern_sky.jpg', 'lantern_cover.jpg', 'lantern_far.webp', 'lantern_mid.webp', 'lantern_front.webp'],
+  }
+  // start downloading the 3D card and its pictures straight away, alongside everything else
+  function warmUp(design) {
+    if (!document.querySelector('link[data-engine]')) {
+      const l = document.createElement('link')
+      l.rel = 'preload'
+      l.as = 'script'
+      l.href = ENGINE
+      l.dataset.engine = '1'
+      document.head.append(l)
+    }
+    for (const f of PICS[design] || []) {
+      const im = new Image()
+      im.src = 'img/' + (phone ? f.replace(/(\.\w+)$/, '_m$1') : f)
+    }
+  }
   function loadEngine() {
     const s = document.createElement('script')
-    s.src = 'app.js?v=' + (window.OTAGA_CARD_VERSION || '1')
+    s.src = ENGINE
     document.body.append(s)
     const obs = new MutationObserver(() => {
       if (document.body.classList.contains('ready')) {
@@ -892,6 +917,7 @@
     else openCard(addr)
   } else if (DESIGNS.some((d) => d.id === params.get('design')) && location.hash === '#demo') {
     // try a design on this device only (nothing is saved online)
+    warmUp(params.get('design'))
     loadEngine()
   } else {
     createScreen()
