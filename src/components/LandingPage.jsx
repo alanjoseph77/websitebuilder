@@ -6,6 +6,7 @@ import {
   Smile, Share2, Box, Maximize2, Compass, Heart, Menu
 } from 'lucide-react';
 import SurpriseWalkSection from './SurpriseWalkSection';
+import PopupCardsSection from './PopupCardsSection';
 
 export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum, onOpenGarden, hasProjects }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -203,6 +204,9 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           <span onClick={() => scrollTo('surprise-walk')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
             Surprise Walk <span style={{ fontSize: '0.65rem', background: '#be185d', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px', marginLeft: '2px' }}>NEW</span>
           </span>
+          <span onClick={() => scrollTo('cards')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
+            Cards <span style={{ fontSize: '0.65rem', background: '#c2283a', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px', marginLeft: '2px' }}>XMAS</span>
+          </span>
           <span onClick={() => scrollTo('templates')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Templates</span>
           <span onClick={() => scrollTo('features')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Features</span>
         </div>
@@ -283,6 +287,15 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
                 <Gift size={16} /> Surprise Walk
               </span>
               <span style={{ fontSize: '0.7rem', background: '#be185d', color: '#fff', padding: '2px 8px', borderRadius: '10px' }}>NEW</span>
+            </div>
+            <div 
+              onClick={() => { scrollTo('cards'); setMobileMenuOpen(false); }}
+              style={{ padding: '12px 14px', borderRadius: '12px', fontWeight: '700', color: '#c2283a', cursor: 'pointer', background: 'rgba(194, 40, 58, 0.07)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Star size={16} /> Christmas Cards
+              </span>
+              <span style={{ fontSize: '0.7rem', background: '#c2283a', color: '#fff', padding: '2px 8px', borderRadius: '10px' }}>XMAS</span>
             </div>
             <div 
               onClick={() => { scrollTo('about'); setMobileMenuOpen(false); }}
@@ -954,6 +967,9 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
 
       {/* Night garden: a surprise walk for a favourite person */}
       <SurpriseWalkSection onOpen={onOpenGarden} />
+
+      {/* Pop-up cards that a whole group signs (public/card) */}
+      <PopupCardsSection />
 
       {/* Projects Section (Dark) */}
       <div id="templates" className="lp-padding" style={{ background: '#111827', position: 'relative', overflow: 'hidden' }}>
