@@ -125,7 +125,7 @@
     store.set(AUTH_KEY, auth)
     return auth
   }
-  const myUid = () => (auth && auth.uid) || null
+  const myUid = () => (S.preview ? 'you' : (auth && auth.uid) || null)
 
   /* ------------------------------------------------------------------ database (REST) */
   async function rest(method, path, body, withAuth = true) {
@@ -173,6 +173,7 @@
     shown: new Set(), // uids currently given to the card as visible
     listeners: [],
     loadedOnce: false,
+    preview: false, // a sample card to try: nothing leaves this device
   }
   const visible = (uid) => S.notes.has(uid) && (S.notes.get(uid).items || []).length > 0 && !S.hidden.has(uid)
   const myName = () => store.get('otagacard.name', '') || (S.notes.get(myUid())?.name || '')
@@ -351,6 +352,89 @@
     await applyRaw(raw, { quiet: true })
   }
 
+  /* ------------------------------------------------------------------ sample card (what QR codes and shared posts open) */
+  const SAMPLE = [
+    ['s1', 'Meera', { x: 520, y: 150, s: 1.3, r: -0.05, f: 0, c: 2, t: 'Merry Christmas Priya!\nYou made this year so fun' }],
+    ['s2', 'Arjun', { x: 1480, y: 165, s: 1.3, r: 0.05, f: 1, c: 0, t: 'Thank you for\neverything! - Arjun' }],
+    ['s3', 'Ananya', { x: 450, y: 300, s: 1.4, r: 0.06, f: 3, c: 6, t: 'Ho ho ho!\nLove, Ananya' }],
+    ['s4', 'Rohan', { x: 1460, y: 290, s: 1.3, r: -0.04, f: 4, c: 3, t: 'Best team lead ever' }],
+  ]
+  const LATE = ['s5', 'Sam', { x: 560, y: 440, s: 1.2, r: -0.03, f: 2, c: 4, t: 'Have a magical holiday! - Sam' }]
+  const PV_KEY = 'otagacard.sample.v1'
+  function sampleNote(uid, name, n, k, at) {
+    S.notes.set(uid, { name, items: [{ i: 'n' + uid, k: 't', z: k + 1, g: 0, w: 0, ...n }], at })
+  }
+  function startPreview(design) {
+    S.preview = true
+    S.cfg = { design, to: 'Priya', from: 'The design team', msg: '' }
+    const t0 = Date.now() - 2 * 36e5
+    SAMPLE.forEach(([uid, name, n], k) => sampleNote(uid, name, n, k, t0 + k * 9e5))
+    const mine = store.get(PV_KEY, null)
+    if (mine && Array.isArray(mine.items) && mine.items.length) S.notes.set('you', { name: myName() || 'You', items: mine.items, at: mine.at || Date.now() })
+    const push = (changes) => {
+      const snap = { docChanges: () => changes, metadata: { fromCache: false } }
+      S.listeners.forEach((cb) => { try { cb(snap) } catch (e) { console.warn(e) } })
+      refreshSigners()
+    }
+    const db = {
+      collection() {
+        return {
+          onSnapshot(cb) {
+            S.listeners.push(cb)
+            setTimeout(() => {
+              const changes = []
+              for (const uid of S.notes.keys()) if (visible(uid)) { S.shown.add(uid); changes.push({ type: 'added', doc: docFor(uid) }) }
+              S.loadedOnce = true
+              cb({ docChanges: () => changes, metadata: { fromCache: false } })
+            }, 0)
+            return () => { S.listeners = S.listeners.filter((x) => x !== cb) }
+          },
+        }
+      },
+      doc(path) {
+        if (path === 'card/config') return { get: async () => ({ exists: true, data: () => ({ design }) }), set: async () => { throw problem('permission_denied') } }
+        const uid = path.split('/')[1]
+        return {
+          get: async () => ({ exists: S.notes.has(uid), data: () => docFor(uid).data() }),
+          set: async (v) => {
+            if (uid !== 'you') throw problem('permission_denied')
+            const items = Array.isArray(v.items) ? v.items : []
+            const at = Date.now()
+            store.set(PV_KEY, { items, at })
+            const had = S.shown.has('you')
+            S.notes.set('you', { name: myName() || 'You', items, at })
+            if (items.length) { S.shown.add('you'); push([{ type: had ? 'modified' : 'added', doc: docFor('you') }]) }
+          },
+          delete: async () => {
+            if (uid !== 'you') throw problem('permission_denied')
+            try { localStorage.removeItem(PV_KEY) } catch { /* private mode */ }
+            S.notes.delete('you')
+            if (S.shown.delete('you')) push([{ type: 'removed', doc: docFor('you') }])
+          },
+        }
+      },
+    }
+    // a friend "signs" while you watch, to show the live part
+    S.addLate = () => {
+      if (S.notes.has(LATE[0])) return
+      sampleNote(LATE[0], LATE[1], LATE[2], SAMPLE.length, Date.now())
+      S.shown.add(LATE[0])
+      push([{ type: 'added', doc: docFor(LATE[0]) }])
+      toast(`${LATE[1]} just signed the card \u2728`)
+    }
+    window.claude = {
+      use: async (name) => (name === 'db' ? db : name === 'user' ? {
+        id: async () => 'you',
+        can: async () => true,
+        isOwner: async () => false,
+        canEdit: async () => false,
+        profiles: async (ids) => Object.fromEntries(ids.map((i) => [i, { name: S.notes.get(i)?.name || (i === 'you' ? myName() : '') }])),
+      } : null),
+    }
+    warmUp(design)
+    loadEngine()
+  }
+
   async function openCard(a) {
     S.id = a.id
     S.keyText = a.key
@@ -428,6 +512,7 @@
       <button class="pill" id="x-share" aria-haspopup="dialog">${icon('share')}<span>Share</span></button>
       <button class="pill" id="x-pic" aria-haspopup="dialog">${icon('camera')}<span>Picture</span></button>`
     if (!S.id) bar.querySelector('#x-share').hidden = true
+    if (S.preview) bar.querySelector('#x-pic').hidden = true
     top.insertBefore(bar, $('how'))
     $('x-share').onclick = openShare
     $('x-pic').onclick = openPicture
@@ -444,6 +529,7 @@
       $('dock').insertBefore(d, $('dock').firstChild)
     }
     fillHelp()
+    if (S.preview) previewChrome()
     // ask for a name the first time someone signs
     document.addEventListener('click', (e) => {
       const b = e.target.closest && e.target.closest('#b-sign')
@@ -452,10 +538,28 @@
       e.stopImmediatePropagation()
       askName(() => b.click())
     }, true)
-    if (sessionStorage.getItem('otagacard.justMade') === S.id) {
+    if (S.id && sessionStorage.getItem('otagacard.justMade') === S.id) {
       sessionStorage.removeItem('otagacard.justMade')
       setTimeout(openShare, 900)
     }
+  }
+
+  function previewChrome() {
+    document.body.classList.add('x-sample')
+    const own = document.createElement('div')
+    own.id = 'x-own'
+    own.innerHTML = `<a class="cta" href="?make&d=${encodeURIComponent(S.cfg.design)}">Make your own <small>free</small></a>
+      <span>Sample card \u00b7 try signing it</span>`
+    $('top').insertBefore(own, $('top').firstChild)
+    const others = document.createElement('div')
+    others.id = 'x-others'
+    others.innerHTML = DESIGNS.map((d) => `<a href="?design=${d.id}#demo" class="${d.id === S.cfg.design ? 'on' : ''}" title="${esc(d.label)}"><img src="img/thumb_${d.id}.jpg" alt="${esc(d.label)}"></a>`).join('')
+    $('dock').insertBefore(others, $('dock').firstChild)
+    // open by itself, then let a friend sign while they watch
+    const open = $('b-open')
+    setTimeout(() => { if (open && !open.hidden && !S.touched) open.click() }, 1100)
+    setTimeout(() => S.addLate && S.addLate(), 6500)
+    addEventListener('pointerdown', () => { S.touched = true }, { once: true, capture: true })
   }
 
   function modal(id, html, { wide } = {}) {
@@ -806,7 +910,7 @@
     const l = $('loading')
     if (l) l.remove()
     const m = $('x-screen') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'x-screen' }))
-    m.innerHTML = `<div class="x-mid"><h1>${esc(title)}</h1><p>${esc(text)}</p>${offerNew ? '<a class="cta" href="/card/">Make a card</a>' : ''}<a class="x-brand" href="/">otaga.in</a></div>`
+    m.innerHTML = `<div class="x-mid"><h1>${esc(title)}</h1><p>${esc(text)}</p>${offerNew ? '<a class="cta" href="/card/?make">Make a card</a>' : ''}<a class="x-brand" href="/">otaga.in</a></div>`
   }
   function showLocked() {
     const l = $('loading')
@@ -915,11 +1019,10 @@
   if (addr) {
     if (!ready()) showMessage('Cards are being set up', 'Please try this link again a little later.', false)
     else openCard(addr)
-  } else if (DESIGNS.some((d) => d.id === params.get('design')) && location.hash === '#demo') {
-    // try a design on this device only (nothing is saved online)
-    warmUp(params.get('design'))
-    loadEngine()
-  } else {
+  } else if (params.has('make') || params.has('d')) {
     createScreen()
+  } else {
+    // the plain address (QR codes, posts, links) opens a sample card first; "Make your own" leads to the form
+    startPreview(DESIGNS.some((d) => d.id === params.get('design')) ? params.get('design') : 'christmas')
   }
 })()

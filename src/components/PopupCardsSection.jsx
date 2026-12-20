@@ -71,7 +71,7 @@ export default function PopupCardsSection() {
               and watch it fill up. Then share a picture of it on Instagram.
             </p>
             <div className="pc-btns">
-              <a className="pc-make" href="/card/">Make a card <ArrowRight size={18} /></a>
+              <a className="pc-make" href="/card/?make">Make a card <ArrowRight size={18} /></a>
               <a className="pc-try" href="/card/?design=christmas#demo">Try it first</a>
             </div>
           </div>
