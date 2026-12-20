@@ -38,7 +38,7 @@ SiteForge bridges the gap between no-code website design and interactive 3D virt
 - One link for everyone: friends open it, add a drawn or typed note, and pass the link on. New notes appear live on everyone's card.
 - Optional Christmas Day opening: friends sign now and the recipient's own link opens on 25 December.
 - Picture for Instagram: one tap makes a Story or Post image of the card with a QR code and a caption to paste.
-- Privacy: card words and notes are encrypted in the browser; the key is only in the link. Cards close on 31 January.
+- Privacy: card words and notes are encrypted in the browser; the key is only in the link. Signing closes on 31 January, and the card stays readable for a year after that.
 
 ## Technical Stack & Architecture
 - **Frontend Framework**: React 18 with Vite 5.

@@ -22,12 +22,19 @@
     },
     "cards": {
       "$id": {
-        ".read": "$id.matches(/^[A-Za-z0-9_-]{16}$/) && data.child('e').val() > now",
-        ".write": "$id.matches(/^[A-Za-z0-9_-]{16}$/) && auth != null && ((!data.exists() && newData.child('o').val() === auth.uid) || (data.exists() && data.child('o').val() === auth.uid))",
+        ".read": "$id.matches(/^[A-Za-z0-9_-]{16}$/) && data.child('e').val() + 31536000000 > now",
+        ".write": "$id.matches(/^[A-Za-z0-9_-]{16}$/) && auth != null && ((!data.exists() && newData.child('o').val() === auth.uid && newData.parent().parent().child('cardMakers').child(auth.uid).val() === now) || (data.exists() && !newData.exists() && data.child('o').val() === auth.uid))",
         ".validate": "newData.hasChildren(['o', 'c', 'e'])",
-        "o": { ".validate": "newData.isString() && newData.val() === auth.uid" },
-        "c": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length < 10000" },
-        "e": { ".validate": "newData.isNumber() && newData.val() > now && newData.val() < now + 8640000000 && (!data.exists() || newData.val() === data.val())" },
+        "o": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "c": {
+          ".write": "auth != null && data.exists() && data.parent().child('o').val() === auth.uid && data.parent().child('e').val() > now",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2000"
+        },
+        "e": {
+          ".validate": "newData.isNumber() && newData.val() > now && newData.val() < now + 8640000000 && (!data.exists() || newData.val() === data.val())"
+        },
         "n": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && root.child('cards').child($id).child('e').val() > now",
@@ -35,9 +42,20 @@
           }
         },
         "h": {
-          "$uid": { ".validate": "newData.isBoolean() && newData.val() === true" }
+          "$uid": {
+            ".write": "auth != null && root.child('cards').child($id).child('o').val() === auth.uid",
+            ".validate": "newData.isBoolean() && newData.val() === true"
+          }
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "cardMakers": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isNumber() && newData.val() === now && (!data.exists() || data.val() < now - 30000)"
       }
     },
     "gifts": {
