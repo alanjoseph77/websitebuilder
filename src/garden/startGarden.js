@@ -12,6 +12,8 @@ import { createHouse, HX, REST_X } from './house';
 import { createDeck, nearDeck, WALK, FACING, CX, CZ } from './fireworks';
 import { treeKit } from './trees';
 import { createScreen } from './screen';
+import { createSnow } from './snow';
+import { createChristmas } from './christmas';
 import { mergeBufferGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -19,6 +21,7 @@ import { mergeBufferGeometries } from 'three/examples/jsm/utils/BufferGeometryUt
  *   name, noteCount     who the walk is for, and how many notes hang along the path
  *   house               what stands in the surprise house: {on, style, banner, gifts, centre, wishes, tune, frames:[{art,img}]}
  *   show                the fireworks: {on, words}; the name is added by itself
+ *   snow                true for December: falling snow, snow on the ground, roofs and trees (setSnow changes it later)
  *   on                  callbacks: onNote(i,found), onNoteClose(), onLetter(), onStroll(bool), onMuted(bool), onTouch(),
  *                       onHouse('near'|'surprise'|'leave'), onFocus(item|null), onItem(item), onItemClose(), onLeft(number still unopened),
  *                       onTour({index,place,total}|null), onShow('near'|'leave'|'start'|'end')
@@ -198,6 +201,7 @@ var sky=new THREE.Mesh(new THREE.SphereGeometry(900,40,20),new THREE.ShaderMater
     'c+=vec3(.11,.085,.16)*band*smoothstep(0.,.18,h);float m=max(dot(d,uM),0.);c+=vec3(.09,.11,.18)*pow(m,30.)+vec3(.025,.03,.055)*pow(m,5.);'+
     'c+=vec3(.05,.03,.04)*(1.-smoothstep(0.,.12,h))*smoothstep(-.1,0.,h);gl_FragColor=vec4(c,1.);}'}));
 sky.renderOrder=-10; scene.add(sky);
+var snow=createSnow({scene:scene,camera:camera,LOW:LOW,DPR:DPR,uT:uT});
 var stars=(function(){var n=LOW?1500:2600,p=new Float32Array(n*3),c=new Float32Array(n*3),s=new Float32Array(n),q=rng(31);
   for(var i=0;i<n;i++){var y=Math.pow(q(),.7),a=q()*6.283,rr=Math.sqrt(1-y*y);p.set([Math.cos(a)*rr*850,(y*.98+.02)*850,Math.sin(a)*rr*850],i*3);var w=q();c.set(w<.15?[1,.85,.7]:w<.3?[.75,.85,1]:[1,1,1],i*3);s[i]=Math.pow(q(),3)*2.6+.8}
   var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('aC',new THREE.BufferAttribute(c,3));g.setAttribute('aS',new THREE.BufferAttribute(s,1));
@@ -223,15 +227,16 @@ var shootT=6, shootA=-1, shootP=new THREE.Vector3(), shootD=new THREE.Vector3();
 
 // ===== GROUND =====
 var GS=LOW?150:220, groundGeo=new THREE.PlaneGeometry(130,130,GS,GS); groundGeo.rotateX(-Math.PI/2);
-(function(){var p=groundGeo.getAttribute('position'),c=new Float32Array(p.count*3),q=rng(3);
+(function(){var p=groundGeo.getAttribute('position'),c=new Float32Array(p.count*3),sk=new Float32Array(p.count),q=rng(3);
   for(var i=0;i<p.count;i++){var x=p.getX(i),z=p.getZ(i),h=height(x,z);p.setY(i,h);var r=Math.hypot(x,z),d=distPath(x,z).d,n1=wob(x*.21,0,z*.21),n2=q();
     var gr=[.055+.02*n1,.1+.03*n1+.015*n2,.075+.012*n1];
     if(r<4.2){gr=[.06,.115+.02*n2,.08]}
     var shoreK=ss(.25,-.25,h), wet=ss(-.15,-.6,h);gr=[gr[0]+(.075-gr[0])*shoreK,gr[1]+(.07-gr[1])*shoreK,gr[2]+(.065-gr[2])*shoreK];gr=[gr[0]*(1-wet*.5),gr[1]*(1-wet*.5),gr[2]*(1-wet*.45)];
     var pk=1-ss(1.0,1.55,d+.14*n1),gv=.1+.03*n2+.015*n1;gr=[gr[0]+(gv*1.25-gr[0])*pk,gr[1]+(gv*.88-gr[1])*pk,gr[2]+(gv*.62-gr[2])*pk];
+    sk[i]=ss(-.32,.05,h)*(1-.42*pk);
     var sh=shade(x,z),k=.9+.15*ss(10,40,r);TC[0]=gr[0]*sh*k;TC[1]=gr[1]*sh*k;TC[2]=gr[2]*sh*k;glowAt(x,z,TC,.9);c.set([Math.min(.8,TC[0]),Math.min(.8,TC[1]),Math.min(.8,TC[2])],i*3)}
-  groundGeo.setAttribute('color',new THREE.BufferAttribute(c,3));groundGeo.computeVertexNormals();
-  scene.add(new THREE.Mesh(groundGeo,catchy(surf(flat(0xffffff,{vertexColors:true}),'float g1=n3(vTW*vec3(1.6,0.,1.6)),g2=n3(vTW*9.),g3=n3(vTW*31.);diffuseColor.rgb*=.8+.22*g1+.16*g2+.12*g3;'))))})();
+  groundGeo.setAttribute('color',new THREE.BufferAttribute(c,3));groundGeo.setAttribute('snowK',new THREE.BufferAttribute(sk,1));groundGeo.computeVertexNormals();
+  scene.add(new THREE.Mesh(groundGeo,snow.mark(catchy(surf(flat(0xffffff,{vertexColors:true}),'float g1=n3(vTW*vec3(1.6,0.,1.6)),g2=n3(vTW*9.),g3=n3(vTW*31.);diffuseColor.rgb*=.8+.22*g1+.16*g2+.12*g3;')),'ground')))})();
 
 // ~~ the pond surface ~~
 var water=null;
@@ -258,7 +263,7 @@ var ripI=0, ripT=2;
     for(var s=0;s<3;s++){var startYaw=h*s/3,y1=h*(s+1)/3,w0=w*(1-s/3),w1=w*(1-(s+1)/3),o0=lean*Math.pow(s/3,2),o1=lean*Math.pow((s+1)/3,2),c0=.55+.45*s/3,c1=.55+.45*(s+1)/3;
       v.push(-w0,startYaw,o0, w0,startYaw,o0, w1,y1,o1, -w0,startYaw,o0, w1,y1,o1, -w1,y1,o1);cl.push(c0,c0,c0,c0,c0,c0,c1,c1,c1,c0,c0,c0,c1,c1,c1,c1,c1,c1)}
     g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));g.computeVertexNormals();L.push([g,M(Math.cos(a)*.05,0,Math.sin(a)*.05,0,a),PLAIN])}
-  var tuft=fuse(L),N=LOW?10000:34000,gm=many(tuft,windy(catchy(flat(0xffffff,{vertexColors:true,side:THREE.DoubleSide})),1,.55),N);
+  var tuft=fuse(L),N=LOW?10000:34000,gm=many(tuft,snow.mark(windy(catchy(flat(0xffffff,{vertexColors:true,side:THREE.DoubleSide})),1,.55),'grass'),N);
   for(var n=0;n<N*3&&gm.count<N;n++){var x,z;if(n%5<3){var pu=at(q()),off=(1.1+Math.pow(q(),1.8)*11)*(q()<.5?-1:1);x=pu.x+pu.nx*off;z=pu.z+pu.nz*off}else{var r=Math.sqrt(q())*56,a2=q()*6.283;x=Math.cos(a2)*r;z=Math.sin(a2)*r}var h2=height(x,z);
     if(h2<-.12||Math.hypot(x,z)<.7)continue;var d=distPath(x,z).d;if(d<.9+q()*.45||onBridge(x,z))continue;var k=.7+q()*.55,tint=q()*.035;
     var c=litAt((.06+tint)*shade(x,z),(.15+tint)*shade(x,z),.085*shade(x,z),x,z,1.1);stamp(gm,x,h2-.02,z,0,q()*6.283,0,k,k*(.8+q()*.5),k,c)}
@@ -481,7 +486,7 @@ var scr=createScreen({seg:seg,scene:scene,M:M,merge:fuse,vmat:paintMat,glow:flat
 function setScreen(cfg){scr.set(cfg);setClearing(3,scr.state.on)}
 function setShow(cfg){stage.set(cfg.on!==false);setClearing(2,stage.state.on);deckNear=false;hush()}
 var houseRings=[];
-function setHouse(cfg){house.setRoom(cfg);setClearing(1,house.state.on);houseRings=house.circles();tune.on=false;focus=null;card=null;go=null;tour=null;houseNear=false;bakeLamp()}
+function setHouse(cfg){house.setRoom(cfg);setClearing(1,house.state.on);snow.uDry.value.set(HX,3.55,4.35,house.state.on?3.62:-99);houseRings=house.circles();tune.on=false;focus=null;card=null;go=null;tour=null;houseNear=false;bakeLamp()}
 /* draw the lamp's shadows for two frames, then let the furniture rest */
 var bake=0;
 function bakeLamp(){house.indoorShadows(true);bake=3;if(lamp)lamp.shadow.needsUpdate=true}
@@ -532,7 +537,15 @@ function jump(){if(!begun||stroll||!me.ground)return;me.ground=false;me.vy=4.8}
 /* the shortest turn from b to a */
 function angd(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
 // ~~ guided walk: round the loop past every note, then over the bridge to the tree ~~
-var GUIDE=1.7, guide={phase:'loop',dir:-1,s:SPUR1,side:1,gone:0,ox:0,oz:0,k:1}, speedUp=1, finaleSeen=false, letterT=0;
+var GUIDE=1.7, guide={phase:'loop',dir:-1,s:SPUR1,side:1,gone:0,ox:0,oz:0,k:1,target:null,ldir:1}, speedUp=1, finaleSeen=false, letterT=0, trip=false, walkLock=false;
+/* going to one place: where each place meets the loop, and the short straight walk in to the photo screen */
+var SCR_U=.17, SCR_P=at(SCR_U);
+function entryU(t){return t==='house'?HU:t==='screen'?SCR_U:0}
+function chooseDir(){if(!guide.target)return 1;var d=((entryU(guide.target)-loopU)%1+1)%1;return d<=.5?1:-1}
+function scrLen(){return Math.hypot(scr.view.x-SCR_P.x,scr.view.z-SCR_P.z)}
+function toLoop(u){loopU=u;guide.ldir=chooseDir();setPhase('loop',1,0)}
+/* arrived where we were going: stop, and say so */
+function arrive(){var t=guide.target;guide.target=null;me.vx=me.vz=0;setStroll(false);if(t)call('onArrive',t)}
 var WSEG=WALK.slice(1).map(function(b,i){return Math.hypot(b[0]-WALK[i][0],b[1]-WALK[i][1])}), WLEN=WSEG.reduce(function(a,b){return a+b},0);
 /* how far along that path a point is, if it is on it */
 function onDeckWalk(){if(!stage.state.on)return -1;var best=1.6,at=-1,acc=0;for(var i=0;i<WSEG.length;i++){var a=WALK[i],b=WALK[i+1],f=Math.max(0,Math.min(1,((me.x-a[0])*(b[0]-a[0])+(me.z-a[1])*(b[1]-a[1]))/(WSEG[i]*WSEG[i]))),d=Math.hypot(me.x-a[0]-(b[0]-a[0])*f,me.z-a[1]-(b[1]-a[1])*f);if(d<best&&(i||f>.2)){best=d;at=acc+f*WSEG[i]}acc+=WSEG[i]}return at}
@@ -543,11 +556,16 @@ function guidePoint(){
     var d=Math.max(0,Math.min(WLEN,guide.s)),i=0;while(i<WALK.length-2&&d>WSEG[i]){d-=WSEG[i];i++}
     var a=WALK[i],b=WALK[i+1],f=d/WSEG[i];return {x:a[0]+(b[0]-a[0])*f,z:a[1]+(b[1]-a[1])*f,tx:(b[0]-a[0])/WSEG[i]*guide.dir,tz:(b[1]-a[1])/WSEG[i]*guide.dir};
   }
+  if(guide.phase==='screen'){
+    /* the short straight walk between the loop and the place to watch the screen from */
+    var L=scrLen(),f2=Math.max(0,Math.min(L,guide.s))/L,ux=(scr.view.x-SCR_P.x)/L,uz=(scr.view.z-SCR_P.z)/L;
+    return {x:SCR_P.x+(scr.view.x-SCR_P.x)*f2,z:SCR_P.z+(scr.view.z-SCR_P.z)*f2,tx:ux*guide.dir,tz:uz*guide.dir};
+  }
   if(guide.phase==='house'){
     /* straight up the steps; on the way out, step round the low table */
     var w=Math.max(0,1-Math.abs(guide.s-(HX-.7))/2.4);return {x:guide.s,z:guide.side*1.5*ss(0,.55,w),tx:guide.dir,tz:0};
   }
-  var q=curve.getPointAt(loopU),tg=curve.getTangentAt(loopU);return {x:q.x,z:q.z,tx:tg.x,tz:tg.z};
+  var q=curve.getPointAt(loopU),tg=curve.getTangentAt(loopU);return {x:q.x,z:q.z,tx:tg.x*guide.ldir,tz:tg.z*guide.ldir};
 }
 function setPhase(phase,dir,s){guide.phase=phase;guide.dir=dir;guide.s=s;var q=guidePoint();guide.ox=me.x-q.x;guide.oz=me.z-q.z}
 var HOUSE0=sx[Math.floor(HU*NS)];
@@ -556,15 +574,19 @@ function setStroll(on){
   stroll=on; go=null; endTour();
   if(on){
     guideYaw=me.yaw; lookAside=0; guide.k=0; if(me.tpitch>.2)me.tpitch=.02;
-    var dw=onDeckWalk();
+    var dw=onDeckWalk(), T=guide.target, sp=scrSpot();
+    guide.ldir=1;
     if(me.x*me.x+me.z*me.z<4.2*4.2)guide.phase='island';
-    else if(dw>=0||stage.near(me.x,me.z))setPhase('deck',stage.state.seen||stage.state.t>=0?-1:1,dw<0?WLEN:dw);
-    else if(house.state.on&&me.x<HOUSE0-.6&&me.x>HX-3.5&&Math.abs(me.z)<(me.x<HX+5?4.2:1.3)){guide.side=me.z<0?-1:1;setPhase('house',house.state.entered?1:-1,me.x)}
-    else if(me.x<SPUR1-.5&&me.x>2&&Math.abs(me.z)<1.3)setPhase('spur',finaleSeen?1:-1,me.x);
-    else{loopU=distPath(me.x,me.z).i/NS;setPhase('loop',1,0)}
+    else if(dw>=0||stage.near(me.x,me.z))setPhase('deck',T?(T==='deck'?1:-1):(stage.state.seen||stage.state.t>=0?-1:1),dw<0?WLEN:dw);
+    else if(house.state.on&&me.x<HOUSE0-.6&&me.x>HX-3.5&&Math.abs(me.z)<(me.x<HX+5?4.2:1.3)){guide.side=me.z<0?-1:1;setPhase('house',T?(T==='house'?-1:1):(house.state.entered?1:-1),me.x)}
+    else if(me.x<SPUR1-.5&&me.x>2&&Math.abs(me.z)<1.3)setPhase('spur',T?(T==='tree'||(T==='deck'&&me.x>WALK[0][0])?-1:1):(finaleSeen?1:-1),me.x);
+    else if(sp>=0)setPhase('screen',T==='screen'?1:-1,sp);
+    else{loopU=distPath(me.x,me.z).i/NS;guide.ldir=chooseDir();setPhase('loop',1,0)}
   }
   call('onStroll',on);
 }
+/* how far along the walk in to the screen you are, if you are on it */
+function scrSpot(){if(!scr.state.on)return -1;var L=scrLen(),ux=(scr.view.x-SCR_P.x)/L,uz=(scr.view.z-SCR_P.z)/L,ex=me.x-SCR_P.x,ez=me.z-SCR_P.z,a=ex*ux+ez*uz,b=Math.abs(ex*uz-ez*ux);return a>.8&&a<L+2&&b<3.2?Math.min(L,a):-1}
 function guideStep(dt){
   /* wait while a note is open, and turn to face it */
   guide.k+=((openNote>=0||card||mailWaiting()||scr.busy(me)?0:1)-guide.k)*(1-Math.exp(-4*dt));
@@ -574,28 +596,44 @@ function guideStep(dt){
     a-=da*(a<0?-1:1); r+=(2.75-r)*ease;
     var ix=Math.cos(a)*r, iz=Math.sin(a)*r; me.vx=(ix-me.x)/dt; me.vz=(iz-me.z)/dt; me.x=ix; me.z=iz;
     guideYaw+=angd(Math.atan2(me.x,me.z),guideYaw)*ease; me.tyaw=guideYaw+lookAside;
-    if(Math.abs(a)<.06){if(finaleSeen)setPhase('spur',1,me.x);else if(Math.abs(r-2.75)<.2)setStroll(false)}
+    if(Math.abs(a)<.06){if(guide.target){if(guide.target!=='tree')setPhase('spur',1,me.x);else if(Math.abs(r-2.75)<.2)arrive()}else if(finaleSeen)setPhase('spur',1,me.x);else if(Math.abs(r-2.75)<.2)setStroll(false)}
     return;
   }
   if(guide.phase==='house'){
     /* wait for the doors, then stop in the middle of the room */
     if(guide.dir<0&&guide.s<HX+4.4&&house.state.open<.95)v=0;
     guide.s+=guide.dir*v*dt;
-    if(guide.dir<0&&guide.s<=REST_X){guide.s=REST_X;me.vx=me.vz=0;setStroll(false);return}
-    if(guide.dir>0&&guide.s>=HOUSE0){loopU=HU;setPhase('loop',1,0)}
+    if(guide.dir<0&&guide.s<=REST_X){guide.s=REST_X;me.vx=me.vz=0;if(guide.target)arrive();else setStroll(false);return}
+    if(guide.dir>0&&guide.s>=HOUSE0)toLoop(HU)
   }else if(guide.phase==='deck'){
     guide.s+=guide.dir*v*dt;
-    if(guide.dir>0&&guide.s>=WLEN){guide.s=WLEN;me.vx=me.vz=0;me.tyaw=me.yaw+angd(FACING,me.yaw);setStroll(false);lightT=2.4;return}
-    if(guide.dir<0&&guide.s<=0)setPhase('spur',1,WALK[0][0]);
+    if(guide.dir>0&&guide.s>=WLEN){guide.s=WLEN;me.vx=me.vz=0;me.tyaw=me.yaw+angd(FACING,me.yaw);lightT=2.4;if(guide.target)arrive();else setStroll(false);return}
+    if(guide.dir<0&&guide.s<=0)setPhase('spur',guide.target==='tree'?-1:1,WALK[0][0]);
   }else if(guide.phase==='spur'){
     guide.s+=guide.dir*v*dt;
-    if(guide.dir<0&&guide.s<=2.75){guide.s=2.75;me.vx=me.vz=0;setStroll(false);return}
-    if(guide.dir>0&&stage.state.on&&!stage.state.seen&&guide.s>=WALK[0][0]&&guide.s<WALK[0][0]+1)setPhase('deck',1,0);
-    else if(guide.dir>0&&guide.s>=SPUR1){loopU=0;setPhase('loop',1,0)}
+    if(guide.dir<0&&guide.target==='deck'&&guide.s<=WALK[0][0])setPhase('deck',1,0);
+    else if(guide.dir<0&&guide.s<=2.75){guide.s=2.75;me.vx=me.vz=0;if(guide.target)arrive();else setStroll(false);return}
+    else if(guide.dir>0&&guide.target==='deck'&&guide.s>=WALK[0][0])setPhase('deck',1,0);
+    else if(guide.dir>0&&!guide.target&&stage.state.on&&!stage.state.seen&&guide.s>=WALK[0][0]&&guide.s<WALK[0][0]+1)setPhase('deck',1,0);
+    else if(guide.dir>0&&guide.s>=SPUR1)toLoop(0);
+  }else if(guide.phase==='screen'){
+    guide.s+=guide.dir*v*dt;
+    if(guide.dir>0&&guide.s>=scrLen()){guide.s=scrLen();me.tyaw=me.yaw+angd(Math.atan2(-(scr.face.x-me.x),-(scr.face.z-me.z)),me.yaw);if(guide.target)arrive();else setStroll(false);return}
+    if(guide.dir<0&&guide.s<=0)toLoop(SCR_U);
   }else{
-    var before=loopU; loopU=(loopU+v*dt/LEN)%1; guide.gone+=v*dt;
-    if(house.state.on&&!house.state.entered&&before<HU&&loopU>=HU){guide.side=1;setPhase('house',-1,HOUSE0)}
-    if(loopU<before&&!finaleSeen&&(foundCount()>=notes.length||guide.gone>LEN))setPhase('spur',-1,SPUR1);
+    var before=loopU, stepU=v*dt/LEN; guide.gone+=v*dt;
+    if(guide.target){
+      var ue=entryU(guide.target), far=(((guide.ldir>0?ue-before:before-ue)%1)+1)%1;
+      if(far<=stepU){loopU=ue;var T=guide.target;
+        if(T==='house'){guide.side=1;setPhase('house',-1,HOUSE0)}
+        else if(T==='screen'){if(scr.state.on)setPhase('screen',1,0);else{arrive();return}}
+        else setPhase('spur',-1,SPUR1);
+      }else loopU=((loopU+guide.ldir*stepU)%1+1)%1;
+    }else{
+      loopU=(loopU+stepU)%1;
+      if(house.state.on&&!house.state.entered&&before<HU&&loopU>=HU){guide.side=1;setPhase('house',-1,HOUSE0)}
+      if(loopU<before&&!finaleSeen&&(foundCount()>=notes.length||guide.gone>LEN))setPhase('spur',-1,SPUR1);
+    }
   }
   q=guidePoint();
   var d=Math.exp(-1.1*dt); guide.ox*=d; guide.oz*=d;
@@ -977,7 +1015,7 @@ function intent(dt){
 /* walking under your own steam, or being led to something in the house */
 function move(dt){
   var want=intent(dt), spin=(pressed.ArrowLeft?1:0)-(pressed.ArrowRight?1:0);
-  if(want.len>.01){go=null;endTour();if(stroll)setStroll(false)}
+  if(want.len>.01){if(walkLock){want.fw=want.sd=want.len=0}else{go=null;endTour();if(stroll)setStroll(false)}}
   if(stroll){guideStep(dt);lookAside+=spin*1.6*dt;me.tyaw=guideYaw+lookAside;return}
   me.tyaw+=spin*1.9*dt;
   var pace=Math.min(7,speedUp*(pressed.ShiftLeft||pressed.ShiftRight?6.2:3)), fx=-Math.sin(me.yaw), fz=-Math.cos(me.yaw);
@@ -1032,7 +1070,7 @@ function head(dt){
 /* the garden itself: lamps, water, the tree, the sky */
 function garden(dt,speed){
   if(snd&&begun){var pd=Math.max(0,Math.hypot(me.x,me.z)-13);snd.water.gain.value=.06*Math.exp(-pd/9);snd.wind.gain.value=.04+.02*Math.sin(clock*.21)+.01*Math.sin(clock*.57);
-    frogT-=dt;if(frogT<=0){frogT=3+Math.random()*7;if(pd<14)snd.frog(.025*Math.exp(-pd/10),Math.random()*1.4-.7)}}
+    frogT-=dt;if(frogT<=0){frogT=3+Math.random()*7;if(pd<14&&!snow.on())snd.frog(.025*Math.exp(-pd/10),Math.random()*1.4-.7)}}
   if(begun){
     /* lamps brighten as you come close; the first time, a soft note */
     var changed=false;
@@ -1041,7 +1079,7 @@ function garden(dt,speed){
       if(Math.abs(want-lampLvl[i])>.004){lampLvl[i]+=(want-lampLvl[i])*(1-Math.exp(-1.5*dt));lampGlow.setColorAt(i,tint.setScalar(lampLvl[i]));lampHalo[i].material.opacity=.1+.28*lampLvl[i];changed=true}}
     if(changed)lampGlow.instanceColor.needsUpdate=true;
     ripT-=dt;if(ripT<=0){ripT=.8+Math.random()*1.4;var t=toroD[Math.floor(Math.random()*toroD.length)],ra=Math.random()*6.283,rr=4.5+Math.random()*8;if(Math.random()<.4&&t)ripple(Math.cos(t.a)*t.r,Math.sin(t.a)*t.r);else ripple(Math.cos(ra)*rr,Math.sin(ra)*rr)}
-    if(clock>treeRest&&me.x*me.x+me.z*me.z<3.3*3.3){treeRest=clock+50;islandMoment();if(!finaleSeen){finaleSeen=true;letterT=2.6}}
+    if(clock>treeRest&&me.x*me.x+me.z*me.z<3.3*3.3){treeRest=clock+50;islandMoment();if(!finaleSeen){finaleSeen=true;if(!trip)letterT=2.6}}
     updateNotes(dt);updateHouse(dt);updateDeck(dt);updateFocus();
     var sev=scr.update(dt,clock,me,snd,still);if(sev)call('onScreen',sev);
     if(letterT>0){letterT-=dt;if(letterT<=0)call('onLetter')}
@@ -1072,7 +1110,11 @@ function garden(dt,speed){
   mist.forEach(function(o){var u=o.userData,t=clock*u.v+u.p;o.position.x=u.x+3*Math.sin(t);o.position.z=u.z+3*Math.cos(t*.8)});
   lendLights(dt);
   drift(dt,speed);
+  snow.update(dt,camera.position); winter(dt);
 }
+/* December: colder, thicker air, more light thrown back up off the snow; petals and fireflies wait for spring */
+var xmas=null, SUMMERFOG=new THREE.Color(0x0b1430), WINTERFOG=new THREE.Color(0x18223c), HEMIG=new THREE.Color(0x0e1220), HEMIW=new THREE.Color(0x2c3650);
+function winter(){var k=snow.uSnow.value;BASEFOG.copy(SUMMERFOG).lerp(WINTERFOG,k);if(stage.state.t<0)scene.fog.color.copy(BASEFOG);scene.fog.density=.016+.008*k;hemi.groundColor.copy(HEMIG).lerp(HEMIW,k);petals.visible=flies.visible=k<.5;if(xmas)xmas.update(k,house.state.on)}
 /* now and then a star falls across a random part of the sky */
 var shootDir=new THREE.Vector3(), shootTip=new THREE.Vector3();
 function shootingStar(dt){
@@ -1131,16 +1173,26 @@ function frame(now){
   rafId=requestAnimationFrame(frame);
 }
 setHouse(opt.house); setShow(opt.show); setScreen(opt.screen); buildNotes(opt.noteCount);
+xmas=createChristmas({scene:scene,uT:uT,rng:rng,haloTex:haloTex});
+(function(){var u=START_U+8/LEN,p=at(u),s=5.4,x=p.x+p.nx*s,z=p.z+p.nz*s;xmas.tree(x,height(x,z)-.05,z,0)})();
+xmas.eaves(house.state.eave||[]);
+snow.patch(scene); snow.set(!!opt.snow,true); winter(0);
 rafId=requestAnimationFrame(frame);
 function place(x,z,yaw,pitch){me.x=x;me.z=z;me.fy=groundY(x,z);me.vx=me.vz=me.vy=0;me.ground=true;me.yaw=me.tyaw=yaw;me.pitch=me.tpitch=pitch}
 
 return {
   /* begin walking; guided=true lets the garden lead the way */
-  start:function(guided){begun=true;held=false;audioStart();if(guided)setStroll(true);else if(!LOW)lock()},
+  start:function(guided){begun=true;held=false;audioStart();if(guided===true)setStroll(true);else if(!guided&&!LOW)lock()},
+  /* walk to one place: 'tree', 'deck', 'screen' or 'house'; onArrive(place) fires there */
+  goTo:function(t){if((t==='house'&&!house.state.on)||(t==='deck'&&!stage.state.on)||(t==='screen'&&!scr.state.on))return false;guide.target=t;stroll=false;setStroll(true);return true},
+  /* the step-by-step tour: no letter at the tree, and no walking off on your own until it is over */
+  setTrip:function(on){trip=on},
+  /* December snow on or off; instant skips the fade */
+  setSnow:function(on,instant){snow.set(on,instant)}, setLocked:function(on){walkLock=on;if(on){thumb.x=thumb.y=0}},
   /* back to the first stone, every note sealed again */
   reset:function(next){
     if(next)Object.assign(opt,next);
-    setStroll(false); letGo(); freeSkyName(); setHouse(opt.house); setShow(opt.show); setScreen(opt.screen); buildNotes(opt.noteCount); finaleSeen=false; letterT=0; treeRest=0; guide.gone=0; loopU=START_U; begun=false; held=false;
+    guide.target=null; setStroll(false); letGo(); freeSkyName(); setHouse(opt.house); setShow(opt.show); setScreen(opt.screen); buildNotes(opt.noteCount); finaleSeen=false; letterT=0; treeRest=0; guide.gone=0; loopU=START_U; begun=false; held=false;
     place(startAt.x,startAt.z,startYaw,.02);
   },
   setStroll:setStroll, setMuted:setMuted, setPaused:setPaused, jump:jump, closeNote:closeNote, showName:showName, place:place,

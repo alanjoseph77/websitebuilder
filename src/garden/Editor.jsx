@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ARTS, artImage } from './art'
-import { CENTRES, LIMITS, MAX, MAX_NOTES, PRESETS, ROOM_STYLES, SCREEN_AT, SCREEN_WORDS, TUNES, forWalking, surpriseLink, tidy } from './surprise'
-import { eraseShared, explain, linkFor, madeLinks, shareOnline, sharingReady, shrinkPhoto } from '../cloud/share'
+import { CENTRES, LIMITS, MAX, MAX_NOTES, PRESETS, ROOM_STYLES, SEASONS, SCREEN_AT, SCREEN_WORDS, TUNES, forWalking, surpriseLink, tidy } from './surprise'
+import { eraseShared, explain, linkFor, madeLinks, shrinkPhoto } from '../cloud/share'
+import { eraseGift, giftReady, shareGift } from '../cloud/gift'
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -28,7 +29,7 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
       if (k === 'frames' && photos.some(Boolean)) return
       if (same(house[k], old.house[k])) h[k] = next.house[k]
     })
-    set({ kind, notes: same(draft.notes, old.notes) ? next.notes : draft.notes, letter: draft.letter === old.letter ? next.letter : draft.letter, house: h, show: same(show, old.show) ? next.show : show })
+    set({ kind, notes: same(draft.notes, old.notes) ? next.notes : draft.notes, letter: draft.letter === old.letter ? next.letter : draft.letter, house: h, show: same(show, old.show) ? next.show : show, ...(next.season ? { season: next.season } : {}) })
   }
 
   const screen = draft.screen
@@ -52,19 +53,20 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
     if (!draft.to.trim()) { setStatus('Add their name first.'); nameField.current.focus(); return '' }
     if (link) return link
     // words alone fit in a short link; only photos need online storage
-    if (!hasPhotos || !sharingReady()) { const url = surpriseLink(draft); setLink(url); return url }
+    if (!hasPhotos || !giftReady()) { const url = surpriseLink(draft); setLink(url); return url }
     setBusy(true)
     try {
-      const entry = await shareOnline({
-        kind: 'walk', title: draft.to.trim(), data: forWalking(draft), photos: usedPhotos,
-        onProgress: (a, b) => setStatus(`Wrapping it up… ${Math.round((a / b) * 100)}%`),
+      setStatus('Wrapping it up…')
+      const entry = await shareGift({
+        title: draft.to.trim(), data: forWalking(draft), photos: usedPhotos,
+        onProgress: (a, b) => setStatus(`Uploading your photos… ${Math.round((a / b) * 100)}%`),
       })
       const url = linkFor(entry)
       setLink(url); setLinks(madeLinks('walk')); setStatus('')
       return url
     } catch (e) { setStatus(explain(e)); return '' } finally { setBusy(false) }
   }
-  const left = hasPhotos && !sharingReady() ? ' Photos are not in this link yet: online storage still has to be switched on.' : ''
+  const left = hasPhotos && !giftReady() ? ' This browser cannot lock photos for sending, so they are not in the link.' : ''
   const copy = async () => {
     const url = await makeLink()
     if (!url) return
@@ -95,6 +97,7 @@ export default function Editor({ draft, setDraft, photos, setPhotos, remembered,
         </label>
       </div>
       <Choice label="Who is it for?" value={draft.kind} options={Object.entries(PRESETS).map(([k, p]) => [k, p.label])} onChange={setKind} />
+      <Choice label="Season" value={draft.season} options={Object.entries(SEASONS)} onChange={(season) => set({ season })} />
 
       <Part title="Notes along the path" detail={count(draft.notes.length, 'note', 'notes')} open>
         <Lines name="note" items={draft.notes} max={MAX_NOTES} limit={LIMITS.note} least={1} onChange={(notes) => set({ notes })} />
@@ -240,7 +243,7 @@ function Sent({ links, onChange }) {
   const erase = async (l) => {
     if (asking !== l.id) { setAsking(l.id); return }
     setNote('Deleting…')
-    try { await eraseShared(l); setNote('Deleted. That link no longer opens.') } catch (e) { setNote(e.kind === 'offline' ? explain(e) : 'It could not be deleted. Please try again.') }
+    try { await (l.store === 'rtdb' ? eraseGift(l) : eraseShared(l)); setNote('Deleted. That link no longer opens.') } catch (e) { setNote(e.kind === 'offline' ? explain(e) : 'It could not be deleted. Please try again.') }
     setAsking(''); onChange()
   }
   return (

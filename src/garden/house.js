@@ -131,6 +131,7 @@ function hal(c,s,o,x,y,z,p,low){var q=new THREE.Sprite(follow(new THREE.SpriteMa
     'float tx=(5.6-abs(vP.x))/3.3,tz=(4.9-abs(vP.z-.75))/4.84,tt=min(tx,tz);float al=tx<tz?vP.z:vP.x;float rw=tt*19.,fr=fract(rw);float ti=h3(vec3(floor(rw),floor(al*2.706),3.));'+
     'if(gn.y>0.){float ms=smoothstep(.5,.75,n3(vP*1.6))*smoothstep(.5,.1,tt);diffuseColor.rgb*=(.78+.5*ti)*mix(.35,1.,smoothstep(0.,.12,fr))*(.85+.3*n3(vP*22.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.12,.06),ms*.6);}'+
     'else{float ra=smoothstep(.3,.42,abs(fract(al*1.35)-.5));diffuseColor.rgb=mix(vec3(.2,.125,.08),vec3(.1,.06,.04),1.-ra)*(.7+.5*n3(vP*vec3(9.,3.,9.)));}','(gn.y>0.?smoothstep(0.,.3,fr)*.02:0.)'),0,0,0);
+  S.eave=eave.map(function(v){return vec(HX+v.z,v.y,-v.x)}); /* the eave line in world space, for Christmas lights */
   put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(eave,true,'catmullrom',.1),300,.075,8,true),mat(0x8a2a1d,{roughness:.35}),0,0,0);
   var T=[[new THREE.CylinderGeometry(.15,.15,4.8,10),M(0,ey+2.38,.75,0,0,Math.PI/2),col(0x2c3350)]];[-1,1].forEach(function(s){T.push([new THREE.ConeGeometry(.16,.6,10),M(s*2.45,ey+2.65,.75,0,0,-s*.35),gold])});put(merge(T),vmat(),0,0,0);
   put(new THREE.BoxGeometry(8.4,.03,6.6),mat(0x2a1a12),0,FY+WH+.14,0);

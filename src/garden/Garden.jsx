@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { startGarden } from './startGarden'
 import Editor from './Editor'
-import { EllipsisVertical, Footprints, Images, X } from 'lucide-react'
+import { EllipsisVertical, Images, MapPin, X } from 'lucide-react'
 import { artImage } from './art'
 import { SCREEN_AT, forWalking, loadDraft, loadPhotos, saveDraft, savePhotos } from './surprise'
 import { loadImage } from '../cloud/share'
@@ -14,6 +14,14 @@ const isTouch = () => window.matchMedia('(pointer:coarse)').matches
 /* what the photo screen plays: its pictures, the words at the end and who it is for */
 const screenOf = (w) => ({ ...(w.screen || {}), on: !!(w.screen && w.screen.on), name: w.to })
 const roomOf = ({ house }) => ({ ...house, gifts: house.gifts.length, wishes: house.wishes.length, frames: house.frames.map((f) => ({ art: f.art, img: null })) })
+
+// the stops of the guided walk, in order, and what the card says at each
+const PLACES = {
+  tree: { name: 'The blossom tree', short: 'the blossom tree', going: 'Walking to the blossom tree', here: 'It all begins at this tree on the island. Look up.' },
+  deck: { name: 'The fireworks', short: 'the fireworks', going: 'Walking to the firecrackers', here: 'The firecrackers are lit. Look up at the sky.', done: 'What a sky. There is more to see.', wait: 'Watch the sky…' },
+  screen: { name: 'The photo screen', short: 'the photo screen', going: 'Walking to the photo screen', here: 'Your photos are playing on the screen.', done: 'Your photo show is over. One more surprise is waiting.', wait: 'Watch the screen…' },
+  house: { name: 'The little house', short: 'the little house', going: 'Walking to the little house', here: 'Something is waiting inside. Tap the gifts and the pictures.' },
+}
 
 const ACTIONS = {
   mail: (f) => (f.again ? 'Read it again' : 'Open the letter box'),
@@ -87,6 +95,14 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
   const [muted, setMuted] = useState(false)
   const [touch, setTouch] = useState(isTouch)
   const [grain] = useState(makeGrain)
+  // the guided walk: which stop, and whether we are there yet; free once it is over
+  const [trip, setTrip] = useState(null)       // { i, at }
+  const [free, setFree] = useState(false)
+  const [screenDone, setScreenDone] = useState(false)
+  const [placesOpen, setPlacesOpen] = useState(false)
+  const steps = useMemo(() => ['tree', walk.show.on && 'deck', walk.screen?.on && 'screen', walk.house.on && 'house'].filter(Boolean), [walk])
+  const stepsRef = useRef(steps)
+  stepsRef.current = steps
 
   // the 3D scene lives outside React; it is built once and cleaned up on exit
   useEffect(() => {
@@ -101,6 +117,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
       house: roomOf(walk),
       show: walk.show,
       screen: screenOf(walk),
+      snow: walk.season === 'snow',
       on: {
         onNote: (i, n) => { setNote(i); setFound(n) },
         onNoteClose: () => setNote(-1),
@@ -121,6 +138,9 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
         onItemClose: () => setCard(null),
         onLeft: setLeft,
         onTour: setTour,
+        onArrive: () => setTrip((t) => (t ? { ...t, at: true } : t)),
+        // the screen starts as soon as you come near it, so that counts as being there
+        onScreen: (what) => { if (what === 'end') setScreenDone(true); else if (what === 'start') setTrip((t) => (t && stepsRef.current[t.i] === 'screen' ? { ...t, at: true } : t)) },
         onShow: (what) => {
           if (what === 'start') setShowing(true)
           else if (what === 'end') { setShowing(false); setShown(true) }
@@ -134,6 +154,8 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // December snow fades in or out while the garden stays open
+  useEffect(() => { garden.current?.setSnow(walk.season === 'snow') }, [walk.season])
   useEffect(() => { if (!gift) saveDraft(draft) }, [draft, gift])
   useEffect(() => { if (!gift) setRemembered(savePhotos(photos)) }, [photos, gift])
   useEffect(() => {
@@ -172,7 +194,21 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!editing) hang() }, [photos, editing])
 
-  const begin = (guided) => { setWalking(true); garden.current.start(guided) }
+  const begin = (guided) => {
+    setWalking(true)
+    if (guided === 'trip') {
+      // the guided walk: the garden leads from stop to stop and waits for Next
+      garden.current.setTrip(true); garden.current.setLocked(true); garden.current.start('trip')
+      setTrip({ i: 0, at: false }); garden.current.goTo(steps[0])
+    } else { setFree(true); garden.current.start(guided) }
+  }
+  const endTrip = () => { setTrip(null); setFree(true); garden.current?.setLocked(false) }
+  const nextStop = () => {
+    if (!trip) return
+    if (trip.i + 1 < steps.length) { setTrip({ i: trip.i + 1, at: false }); garden.current.goTo(steps[trip.i + 1]); return }
+    if (walk.letter || walk.to) { garden.current.setPaused(true); setLetter(true) } else endTrip()
+  }
+  const goPlace = (t) => { setPlacesOpen(false); garden.current.goTo(t) }
 
   // back to the first stone with every note sealed again
   const rewind = () => {
@@ -181,11 +217,14 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
     setFocus(null); setCard(null); setFrame(-1); setAtHouse(false); setInside(false); setSurprise(false)
     setTour(null); setShowing(false); setShown(false); setAtDeck(false)
     setWalking(false); setNote(-1); setFound(0); setLetter(false); setFinished(false)
+    setTrip(null); setFree(false); setScreenDone(false); setPlacesOpen(false)
+    garden.current?.setLocked(false); garden.current?.setTrip(false)
   }
   const openEditor = () => { rewind(); setPreview(false); setEditing(true) }
   const closeEditor = (asPreview) => { rewind(); setEditing(false); setPreview(asPreview) }
 
   const closeLetter = () => {
+    if (trip) endTrip()
     setLetter(false); setFinished(true)
     garden.current.setPaused(false)
     garden.current.showName()
@@ -195,13 +234,19 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
   const closeFrame = () => { setFrame(-1); garden.current.setPaused(false) }
 
   const total = walk.notes.length
-  const toDeck = walk.show.on && finished && !shown
   const changeSpeed = () => { garden.current.setSpeed(fast ? 1 : 2); setFast(!fast) }
   const photoWalk = () => { if (tour) garden.current.endTour(); else garden.current.startTour() }
-  const guideLabel = stroll ? 'Stop guiding' : atHouse ? 'Continue the walk' : toDeck && !atDeck ? 'Take me to the fireworks' : 'Guide me'
-  const progress = atDeck && !shown ? 'Light the firecrackers, then look up' : toDeck ? 'One more surprise, over the bridge' : atHouse ? (inside ? (left ? 'Look around, everything opens' : 'You found everything here') : 'Something is waiting inside') : finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like')
-    : found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'} found`
-    : 'Look for the blossom tree, over the bridge'
+  const stop = trip ? steps[trip.i] : null
+  const ready = !trip || !trip.at || (stop === 'deck' ? shown : stop === 'screen' ? screenDone : true)
+  const nextLabel = trip && (trip.i + 1 < steps.length ? `Next: ${PLACES[steps[trip.i + 1]].short}` : walk.letter ? 'Read your letter' : 'Finish')
+  const tripCard = trip && note < 0 && !card && frame < 0 && !letter && !tour ? (
+    <TripCard place={PLACES[stop]} index={trip.i} total={steps.length} at={trip.at} ready={ready} next={nextLabel} touch={touch} onNext={nextStop} />
+  ) : null
+  const places = steps.map((t) => [PLACES[t].name, () => goPlace(t)])
+  const freeLine = found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'} found · Places takes you anywhere` : 'Walk anywhere. Places takes you there.'
+  const progress = trip ? `Stop ${trip.i + 1} of ${steps.length}: ${PLACES[stop].name}`
+    : atDeck && !shown ? 'Light the firecrackers, then look up' : atHouse ? (inside ? (left ? 'Look around, everything opens' : 'You found everything here') : 'Something is waiting inside')
+    : freeLine
 
   return (
     <div className="garden-root">
@@ -212,19 +257,17 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
       {walking && touch && (
         <PhoneControls
           name={walk.to ? `For ${walk.to}` : 'Night Garden Path'}
-          progress={atDeck && !shown ? 'Light the firecrackers' : toDeck ? 'One more surprise, over the bridge' : atHouse ? (inside ? (left ? 'Tap a gift or a picture' : 'You found everything here') : 'Something is waiting inside')
-            : finished ? (walk.to ? 'Every light is for you' : 'Stay as long as you like') : found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'}` : 'Find the blossom tree'}
-          quiet={showing} reading={note >= 0 || Boolean(card)} stroll={stroll} fast={fast}
-          onStick={(x, y) => garden.current?.stick(x, y)} onGuide={() => garden.current.setStroll(!stroll)} onSpeed={changeSpeed}
+          progress={trip ? `Stop ${trip.i + 1} of ${steps.length}: ${PLACES[stop].name}`
+            : atDeck && !shown ? 'Light the firecrackers' : atHouse ? (inside ? (left ? 'Tap a gift or a picture' : 'You found everything here') : 'Something is waiting inside')
+            : found < total ? `${found} of ${total} ${total === 1 ? 'note' : 'notes'} found` : 'Walk anywhere, or tap the pin'}
+          quiet={showing} reading={note >= 0 || Boolean(card)} stroll={stroll} fast={fast} locked={Boolean(trip)} trip={tripCard}
+          onStick={(x, y) => garden.current?.stick(x, y)} onPlaces={() => setPlacesOpen(true)} onSpeed={changeSpeed}
           onPhotos={atHouse && inside && walk.house.frames.length > 0 ? photoWalk : null}
           main={focus && focus.type !== 'frame' && !card && note < 0 ? [ACTIONS[focus.type](focus), () => garden.current.use()]
-            : toDeck && !atDeck && !stroll ? ['To the fireworks', () => garden.current.setStroll(true)]
-            : atHouse && inside && !stroll && left > 0 ? ['Show me more', () => garden.current.showNext()]
-            : atHouse && inside && !stroll ? ['Continue the walk', () => garden.current.setStroll(true)] : null}
+            : atHouse && inside && !stroll && left > 0 ? ['Show me more', () => garden.current.showNext()] : null}
           menu={[
             [muted ? 'Turn sound on' : 'Turn sound off', () => garden.current.setMuted(!muted)],
-            !atHouse && ['Jump', () => garden.current.jump()],
-            atHouse && inside && ['Continue the walk', () => garden.current.setStroll(true)],
+            free && !atHouse && ['Jump', () => garden.current.jump()],
             finished && walk.letter && ['Read the letter', readAgain],
             gift && finished && ['Make one yourself', onMake],
             !asGuest && ['Make it for someone', openEditor],
@@ -276,9 +319,11 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
                 </div>
               </div>
             )}
+            {tripCard}
             <div className="gd-ctl">
               <div className="gd-row">
-                <button type="button" className="gd-pill" aria-pressed={stroll} onClick={(e) => { garden.current.setStroll(!stroll); e.currentTarget.blur() }}>{guideLabel}</button>
+                {free && <button type="button" className="gd-pill" aria-expanded={placesOpen} onClick={(e) => { setPlacesOpen(!placesOpen); e.currentTarget.blur() }}>Places</button>}
+                {free && stroll && <button type="button" className="gd-pill" onClick={(e) => { garden.current.setStroll(false); e.currentTarget.blur() }}>Stop</button>}
                 {atHouse && inside && walk.house.frames.length > 0 && (
                   <button type="button" className="gd-pill" aria-pressed={Boolean(tour)} onClick={(e) => { photoWalk(); e.currentTarget.blur() }}>{tour ? 'Stop photo walk' : 'Photo walk'}</button>
                 )}
@@ -290,8 +335,9 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
               </div>
             </div>
             <p className="gd-hint" hidden={Boolean(tour)}>
-              {atHouse ? 'Click the gifts, the pictures or anything else. E opens what you look at.'
-                : 'WASD walks, drag or click to look, Space jumps. Esc frees the cursor.'}
+              {trip ? 'Drag to look around. The walk takes you to each surprise.'
+                : atHouse ? 'Click the gifts, the pictures or anything else. E opens what you look at.'
+                : 'WASD walks, drag or click to look, Space jumps. Places takes you anywhere.'}
             </p>
           </footer>
         </>
@@ -309,6 +355,7 @@ export default function Garden({ gift = null, photo = null, broken = false, edit
         <Editor draft={draft} setDraft={setDraft} photos={photos} setPhotos={setPhotos} remembered={remembered} canWalk={!failed} onPreview={() => closeEditor(true)} onClose={() => closeEditor(false)} />
       )}
 
+      {placesOpen && walking && <Places places={places} onClose={() => setPlacesOpen(false)} />}
       {surprise && <p className="gd-surprise" role="status">Surprise!</p>}
       {frame >= 0 && <Picture walk={walk} photos={photos} index={frame} onMove={setFrame} onClose={closeFrame} />}
       {letter && <Letter walk={walk} onClose={closeLetter} />}
@@ -323,9 +370,7 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
   if (broken) line = 'This surprise link looks incomplete, so its notes could not be opened. Ask for the link again, or look around the garden.'
   else if (gift) {
     const who = walk.from || 'Someone'
-    line = walk.house.on
-      ? `${who} left notes for you in this garden, and something is waiting in the little house. Follow the pink lights to each letter box.`
-      : `${who} left notes for you in this garden. Follow the pink lights to each letter box, then cross the bridge to the blossom tree.`
+    line = `${who} made this walk for you. It takes you to each surprise, one by one. Turn the sound on and tap Next when you are ready to move on.`
   }
 
   return (
@@ -335,15 +380,14 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
       <p>{line}</p>
       {!touch && !failed && (
         <ul className="gd-keys" aria-label="Controls">
-          <li><kbd>Mouse</kbd> look round</li><li><kbd>WASD</kbd> walk</li><li><kbd>F</kbd> guide me</li><li><kbd>M</kbd> mute</li>
+          <li><kbd>Mouse</kbd> look round</li><li><kbd>WASD</kbd> walk</li><li><kbd>M</kbd> mute</li>
         </ul>
       )}
       {failed && <p className="gd-err">This browser could not start 3D graphics, so the garden cannot be drawn here. Try a recent version of Chrome, Safari or Edge.</p>}
       {gift ? (
         !failed && (
           <>
-            <button type="button" className="gd-main" onClick={() => onBegin(true)}>Guide me through <span aria-hidden="true">→</span></button>
-            <button type="button" className="gd-second" onClick={() => onBegin(false)}>Walk by myself</button>
+            <button type="button" className="gd-main" onClick={() => onBegin('trip')}>Start the walk <span aria-hidden="true">→</span></button>
           </>
         )
       ) : (
@@ -362,7 +406,7 @@ function StartCard({ walk, gift, broken, failed, touch, onBegin, onEdit, onExit,
  * a line of text and a menu at the top; a joystick and two or three round buttons at the bottom.
  * While something is being read or looked at, the controls step aside for it.
  */
-function PhoneControls({ name, progress, quiet, reading, stroll, fast, onStick, onGuide, onSpeed, onPhotos, main, menu, tour, children }) {
+function PhoneControls({ name, progress, quiet, reading, stroll, fast, locked, trip, onStick, onPlaces, onSpeed, onPhotos, main, menu, tour, children }) {
   const [open, setOpen] = useState(false)
   const [tip, setTip] = useState(true)
   useEffect(() => { const t = setTimeout(() => setTip(false), 7000); return () => clearTimeout(t) }, [])
@@ -395,9 +439,11 @@ function PhoneControls({ name, progress, quiet, reading, stroll, fast, onStick, 
             </div>
           </div>
         )}
-        {!away && (
+        {!away && locked && trip}
+        {!away && locked && main && <button type="button" className="gd-main gd-trip-act" onClick={main[1]}>{main[0]}</button>}
+        {!away && !locked && (
           <>
-            {tip && <p className="gd-tip">Joystick walks. Drag anywhere to look.</p>}
+            {tip && <p className="gd-tip">Joystick walks. Drag anywhere to look. The pin takes you places.</p>}
             <div className={`gd-bar${stroll ? ' gd-calm' : ''}`}>
               <Joystick onMove={onStick} />
               <div className="gd-side">
@@ -405,7 +451,7 @@ function PhoneControls({ name, progress, quiet, reading, stroll, fast, onStick, 
                 <div>
                   {onPhotos && <button type="button" className="gd-round" aria-label="Photo walk" onClick={onPhotos}><Images /></button>}
                   <button type="button" className="gd-round" aria-label="Walk twice as fast" aria-pressed={fast} onClick={onSpeed}>2x</button>
-                  <button type="button" className="gd-round" aria-label={stroll ? 'Stop guiding' : 'Guide me'} aria-pressed={stroll} onClick={onGuide}><Footprints /></button>
+                  <button type="button" className="gd-round" aria-label="Places" onClick={onPlaces}><MapPin /></button>
                 </div>
               </div>
             </div>
@@ -451,6 +497,34 @@ function Joystick({ onMove }) {
   )
 }
 
+/** One stop of the guided walk: where we are going, or what is here and the button to move on. */
+function TripCard({ place, index, total, at, ready, next, touch, onNext }) {
+  return (
+    <div className={`gd-trip${touch ? ' gd-trip-phone' : ''}`} role="status" aria-live="polite">
+      <small>Stop {index + 1} of {total}</small>
+      <strong>{at ? place.name : place.going}{at ? '' : <span className="gd-dots" aria-hidden="true">…</span>}</strong>
+      {at && <p>{ready && place.done ? place.done : place.here}</p>}
+      {at && (ready
+        ? <button type="button" className="gd-main" onClick={(e) => { onNext(); e.currentTarget.blur() }}>{next} <span aria-hidden="true">→</span></button>
+        : <p className="gd-wait">{place.wait}</p>)}
+    </div>
+  )
+}
+
+/** Free walking: tap a place and the garden walks you there. */
+function Places({ places, onClose }) {
+  useEffect(() => { const esc = (e) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc) }, [onClose])
+  return (
+    <div className="gd-shade gd-places-back" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="gd-places" role="dialog" aria-modal="true" aria-label="Places">
+        <h2>Take me to</h2>
+        {places.map(([label, go]) => <button key={label} type="button" onClick={go}><MapPin aria-hidden="true" />{label}</button>)}
+        <button type="button" className="gd-link" onClick={onClose}>Close</button>
+      </div>
+    </div>
+  )
+}
+
 function NoteCard({ text, touch, action = 'Keep walking', onClose }) {
   return (
     <div className="gd-note" role="status">
@@ -472,7 +546,7 @@ function Letter({ walk, onClose }) {
     <div className="gd-shade">
       <article className="gd-letter" role="dialog" aria-modal="true" aria-label={walk.to ? `A letter for ${walk.to}` : 'The letter'}>
         {walk.to && <h2>Dear {walk.to},</h2>}
-        <p>{walk.letter || 'You found the blossom tree. Stay as long as you like.'}</p>
+        <p>{walk.letter || 'Thank you for walking with me tonight. Stay as long as you like.'}</p>
         {walk.from && <p className="gd-sign">{walk.from}</p>}
         <button ref={btn} type="button" onClick={onClose}>Look up</button>
       </article>

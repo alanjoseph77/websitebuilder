@@ -1,5 +1,6 @@
 import React, { lazy, useCallback, useEffect, useState } from 'react'
 import { openShared } from './share'
+import { openGift } from './gift'
 import { fromShare } from '../garden/surprise'
 
 const Garden = lazy(() => import('../garden/Garden'))
@@ -21,7 +22,8 @@ export default function OpenShared({ kind, id, lock, onExit, onMake }) {
     setError('')
     try {
       if (!id || !lock) throw Object.assign(new Error(), { kind: 'locked' })
-      const s = await openShared(id, lock)
+      // walk links live in the Realtime Database; older and museum links in Firestore
+      const s = kind === 'museum' ? await openShared(id, lock) : await openGift(id, lock).catch((e) => { if (e.kind === 'gone' || e.kind === 'refused') return openShared(id, lock).catch(() => { throw e }); throw e })
       if (s.kind === 'museum') setBox({ museum: { id, key: lock, data: s.data, photos: await Promise.all(Array.from({ length: 9 }, (_, i) => s.photo(i))) } })
       else setBox({ gift: fromShare(s.data), photo: s.photo })
     } catch (e) { setError(SORRY[e.kind] ? e.kind : 'refused') }

@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "update-sitemap": "node scripts/update-sitemap.js",
     "indexnow": "node scripts/indexnow.js",
-    "deploy": "node scripts/update-sitemap.js && vite build && firebase deploy --only hosting && node scripts/indexnow.js"
+    "deploy": "node scripts/update-sitemap.js && vite build && firebase deploy --only hosting,database && node scripts/indexnow.js"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.5.5",

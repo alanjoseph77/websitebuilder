@@ -181,7 +181,8 @@ export function createScreen(K) {
   }
   function update(dt, T, me, AU, still) {
     if (!S.on) return null;
-    const dx = me.x - VIEW.x, dz2 = me.z - VIEW.z, d = Math.hypot(dx, dz2), near = d < 6.2;
+    // the show starts once you stand in front of the stage, not while passing on the path
+    const dx = me.x - VIEW.x, dz2 = me.z - VIEW.z, d = Math.hypot(dx, dz2), near = d < 4.2;
     if (d > 13) S.away = true;
     let ev = null;
     if (near && S.t < 0 && S.away) { S.t = 0; S.away = false; S.celebrate = -1; reset(); ev = 'start'; if (AU) AU.chime(523.25, .05, 2.4); }

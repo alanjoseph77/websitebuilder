@@ -19,6 +19,30 @@
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1024"
         }
       }
+    },
+    "gifts": {
+      "$id": {
+        ".write": "$id.matches(/^[A-Za-z0-9_-]{22}$/) && ((!data.exists() && newData.child('d').isString() && newData.child('o').isString()) || (data.exists() && newData.child('x').isString() && newData.child('x').val() === data.child('o').val() && !newData.child('d').exists() && !newData.child('p').exists()))",
+        "d": {
+          ".read": true,
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200000"
+        },
+        "p": {
+          ".read": true,
+          "$n": {
+            ".validate": "$n.matches(/^[0-9]{1,2}$/) && newData.isString() && newData.val().length > 0 && newData.val().length <= 300000"
+          }
+        },
+        "o": {
+          ".validate": "newData.isString() && newData.val().length == 24"
+        },
+        "x": {
+          ".validate": "newData.isString() && newData.val().length == 24"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

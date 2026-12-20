@@ -98,7 +98,7 @@ const photoBytes = (dataUrl) => fromB64(dataUrl.slice(dataUrl.indexOf(',') + 1))
 export function madeLinks(kind) {
   try { return JSON.parse(localStorage.getItem(BOOK) || '[]').filter((l) => !kind || l.kind === kind) } catch { return [] }
 }
-function saveBook(list) { try { localStorage.setItem(BOOK, JSON.stringify(list.slice(0, 60))) } catch { /* private mode */ } }
+export function saveBook(list) { try { localStorage.setItem(BOOK, JSON.stringify(list.slice(0, 60))) } catch { /* private mode */ } }
 
 const base = () => window.location.origin + window.location.pathname
 export const linkFor = (entry) => `${base()}#${entry.kind === 'museum' ? 'museum' : 'gift'}=${entry.id}.${entry.key}`

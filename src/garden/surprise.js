@@ -16,12 +16,14 @@ export const MAX = { gifts: 3, frames: 8, wishes: 5, screen: 10 }
 /* photos for the screen are kept after the house's: photos[SCREEN_AT + i] belongs to screen picture i */
 export const SCREEN_AT = 10
 /* what the screen says at the end, and the same in Japanese on the banner */
-export const SCREEN_WORDS = { love: ['I love you', '愛してる'], friend: ['Thank you, friend', 'ありがとう'], family: ['We love you', '大好き'], birthday: ['Happy Birthday', 'お誕生日おめでとう'] }
+export const SCREEN_WORDS = { love: ['I love you', '愛してる'], friend: ['Thank you, friend', 'ありがとう'], family: ['We love you', '大好き'], birthday: ['Happy Birthday', 'お誕生日おめでとう'], christmas: ['Merry Christmas', 'メリークリスマス'] }
 export const LIMITS = { to: 24, from: 24, note: 180, letter: 700, banner: 18, words: 20, gift: 180, caption: 60, wish: 100 }
 
 export const ROOM_STYLES = { birthday: 'Birthday', love: 'Love', friend: 'Friends', family: 'Family' }
 export const CENTRES = { cake: 'Cake with candles', flowers: 'Vase of flowers', candles: 'Candles', none: 'Nothing' }
 export const TUNES = ['No music', 'Music box', 'Slow waltz', 'Lullaby']
+/* the garden's season: spring blossoms, or December with falling snow and Christmas lights */
+export const SEASONS = { '': 'Spring blossoms', snow: 'December snow' }
 
 const pictures = (...captions) => captions.map((caption, i) => ({ art: i, caption }))
 
@@ -98,6 +100,25 @@ export const PRESETS = {
     show: { on: true, words: 'Happy Birthday' },
     letter: 'Happy birthday.\n\nI hope today feels like this garden: warm lights, soft music and everyone you love not far away.\n\nHere is to you, and to the year ahead.',
   },
+  christmas: {
+    label: 'Christmas',
+    season: 'snow',
+    notes: [
+      'Merry Christmas! I made you a snowy garden. Follow the lanterns.',
+      'You make the cold months feel warm.',
+      'Of all the gifts this year, you are the one I am most thankful for.',
+      'Catch a snowflake and make a wish. I already made mine.',
+      'Keep going. The last one is over the bridge, under the blossom tree.',
+    ],
+    house: {
+      on: true, style: 'family', banner: '', centre: 'candles', tune: 1,
+      gifts: ['A warm hug, to be collected in person.', 'Hot chocolate, made exactly how you like it.', 'One whole cosy day together, no plans.'],
+      frames: pictures('Christmas morning', 'Us', 'The best day', 'Next Christmas'),
+      wishes: ['A peaceful new year', 'Snowy walks', 'More time together'],
+    },
+    show: { on: true, words: 'Merry Christmas' },
+    letter: 'Merry Christmas.\n\nI wanted to give you something you could walk into: snow, warm lights, and a few words I mean every day.\n\nThank you for this year. Here is to the next one.',
+  },
 }
 
 const NO_SHOW = { on: false, words: '' }
@@ -148,6 +169,7 @@ export function tidy(raw) {
     show: tidyShow(o.show, kind),
     screen: tidyScreen(o.screen, kind),
     letter: typeof o.letter === 'string' ? text(o.letter, LIMITS.letter) : PRESETS[kind].letter,
+    season: oneOf(typeof o.season === 'string' ? o.season : PRESETS[kind].season || '', SEASONS, ''),
   }
 }
 
@@ -186,7 +208,7 @@ export function surpriseLink(s) {
   const w = forWalking(s)
   // a banner left blank is filled in from the name again on the other side
   const house = { ...w.house, banner: s.house.banner.trim() }
-  return `${window.location.origin}${window.location.pathname}${HASH}${pack([4, w.to, w.from, w.notes, w.letter, house, w.show, w.screen])}`
+  return `${window.location.origin}${window.location.pathname}${HASH}${pack([4, w.to, w.from, w.notes, w.letter, house, w.show, w.screen, w.season])}`
 }
 
 // a link that was cut short opens an empty garden, never the starter notes as if someone had written them
@@ -203,9 +225,9 @@ export function surpriseFromAddress() {
     return BROKEN
   }
 }
-function read([version, to, from, notes, letter, house, show, screen], versions) {
+function read([version, to, from, notes, letter, house, show, screen, season], versions) {
   if (!versions.includes(version) || !Array.isArray(notes)) return BROKEN
-  return { gift: fromShare({ to, from, notes, letter, house, show, screen }) }
+  return { gift: fromShare({ to, from, notes, letter, house, show, screen, season: season || '' }) }
 }
 
 export function clearAddress() {
