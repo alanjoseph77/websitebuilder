@@ -52,9 +52,24 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           .lp-nav-toggle { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 50%; color: #111827; cursor: pointer; flex-shrink: 0; }
           .lp-mobile-drawer { display: flex; flex-direction: column; gap: 12px; position: fixed; top: 68px; left: 16px; right: 16px; background: rgba(255,255,255,0.98); backdrop-filter: blur(20px); border: 1px solid #e5e7eb; border-radius: 20px; padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.18); z-index: 100; animation: mobile-drop 0.25s ease-out; }
         }
+        .lp-brand { white-space: nowrap; flex-shrink: 0; }
+        .lp-nav-mobile-3d { white-space: nowrap; flex-shrink: 0; }
         @media (max-width: 480px) { 
+          .lp-navbar { padding: 12px 16px; gap: 10px; }
+          .lp-brand { font-size: 1.25rem !important; }
           .lp-brand-tag { display: none; } 
           .lp-nav-editor-text { display: none; }
+          /* on a phone the editor is in the menu, so the top bar keeps only the museum and the menu */
+          .lp-nav-editor, .lp-nav-dash { display: none !important; }
+          .lp-nav-actions { gap: 8px !important; }
+          .lp-nav-mobile-3d { padding: 8px 14px; font-size: 0.82rem; }
+        }
+        /* narrow phones, or phones with large text: everything a size smaller so the bar never spills */
+        @media (max-width: 380px) {
+          .lp-navbar { padding: 12px 12px; gap: 8px; }
+          .lp-brand { font-size: 1.12rem !important; gap: 6px !important; }
+          .lp-nav-mobile-3d { padding: 7px 11px; font-size: 0.75rem; gap: 5px; }
+          .lp-nav-toggle { width: 36px; height: 36px; }
         }
 
         @keyframes mobile-drop { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
@@ -172,8 +187,8 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
 
       {/* Navbar */}
       <nav className="lp-navbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '800', fontSize: '1.4rem', color: '#111827', letterSpacing: '-0.5px' }}>
-          <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#ea580c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="lp-brand" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '800', fontSize: '1.4rem', color: '#111827', letterSpacing: '-0.5px' }}>
+          <div style={{ width: '24px', height: '24px', flexShrink: 0, borderRadius: '50%', background: '#ea580c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ width: '8px', height: '8px', background: '#fff', borderRadius: '50%' }}></div>
           </div>
           SiteForge <span className="lp-brand-tag" style={{ fontSize: '0.8rem', fontWeight: '500', color: '#6b7280', letterSpacing: 'normal', marginTop: '4px' }}>by OTAGA</span>
@@ -192,7 +207,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           <span onClick={() => scrollTo('features')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>Features</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="lp-nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {/* Quick Mobile 3D Museum Button */}
           <button 
             onClick={onOpenMuseum}
@@ -205,6 +220,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           {hasProjects && (
             <button 
               onClick={onGoDashboard}
+              className="lp-nav-dash"
               style={{ padding: '8px 14px', background: '#f3f4f6', color: '#111827', border: '1px solid #d1d5db', borderRadius: '30px', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.3s ease' }}
             >
               Dashboard
@@ -213,6 +229,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
 
           <button 
             onClick={onGetStarted}
+            className="lp-nav-editor"
             style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 14px', background: '#111827', color: '#fff', border: 'none', borderRadius: '30px', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.3s ease' }}
           >
             <span className="lp-nav-editor-text">Editor</span> 
@@ -306,6 +323,14 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
             >
               Open Website Editor <ArrowRight size={16} />
             </button>
+            {hasProjects && (
+              <button 
+                onClick={() => { setMobileMenuOpen(false); onGoDashboard(); }}
+                style={{ padding: '12px', background: '#f3f4f6', color: '#111827', border: '1px solid #d1d5db', borderRadius: '12px', fontWeight: '600', fontSize: '0.95rem', cursor: 'pointer' }}
+              >
+                My Projects
+              </button>
+            )}
           </div>
         </div>
       )}
