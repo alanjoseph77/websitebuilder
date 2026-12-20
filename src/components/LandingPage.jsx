@@ -8,6 +8,10 @@ import {
 import SurpriseWalkSection from './SurpriseWalkSection';
 import PopupCardsSection from './PopupCardsSection';
 
+// The surprise walk is on hold: its menu items, buttons and section are hidden while this is false.
+// Links people have already been sent still open. Set it back to true to show it again.
+const SHOW_SURPRISE_WALK = false;
+
 export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum, onOpenGarden, hasProjects }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -201,9 +205,11 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           <span onClick={() => scrollTo('museum')} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
             3D Museum <span style={{ fontSize: '0.65rem', background: '#ea580c', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px' }}>HOT</span>
           </span>
+          {SHOW_SURPRISE_WALK && (
           <span onClick={() => scrollTo('surprise-walk')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
             Surprise Walk <span style={{ fontSize: '0.65rem', background: '#be185d', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px', marginLeft: '2px' }}>NEW</span>
           </span>
+          )}
           <span onClick={() => scrollTo('cards')} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e=>e.currentTarget.style.color='#ea580c'} onMouseOut={e=>e.currentTarget.style.color='inherit'}>
             Cards <span style={{ fontSize: '0.65rem', background: '#c2283a', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontWeight: '800', letterSpacing: '0.5px', marginLeft: '2px' }}>XMAS</span>
           </span>
@@ -279,6 +285,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
               </span>
               <span style={{ fontSize: '0.7rem', background: '#ea580c', color: '#fff', padding: '2px 8px', borderRadius: '10px' }}>HOT 3D</span>
             </div>
+            {SHOW_SURPRISE_WALK && (
             <div 
               onClick={() => { scrollTo('surprise-walk'); setMobileMenuOpen(false); }}
               style={{ padding: '12px 14px', borderRadius: '12px', fontWeight: '700', color: '#be185d', cursor: 'pointer', background: 'rgba(190, 24, 93, 0.07)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
@@ -288,6 +295,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
               </span>
               <span style={{ fontSize: '0.7rem', background: '#be185d', color: '#fff', padding: '2px 8px', borderRadius: '10px' }}>NEW</span>
             </div>
+            )}
             <div 
               onClick={() => { scrollTo('cards'); setMobileMenuOpen(false); }}
               style={{ padding: '12px 14px', borderRadius: '12px', fontWeight: '700', color: '#c2283a', cursor: 'pointer', background: 'rgba(194, 40, 58, 0.07)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
@@ -324,12 +332,14 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
             >
               <Sparkles size={16} /> Launch 3D Museum
             </button>
+            {SHOW_SURPRISE_WALK && (
             <button 
               onClick={() => { setMobileMenuOpen(false); onOpenGarden(true); }}
               style={{ padding: '12px', background: '#be185d', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
             >
               <Gift size={16} /> Make a Surprise Walk
             </button>
+            )}
             <button 
               onClick={() => { setMobileMenuOpen(false); onGetStarted(); }}
               style={{ padding: '12px', background: '#111827', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '600', fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
@@ -397,6 +407,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
               <Sparkles size={18} color="#ea580c" />
               Explore 3D Museum
             </button>
+            {SHOW_SURPRISE_WALK && (
             <button 
               onClick={() => onOpenGarden(true)}
               onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.borderColor = '#be185d'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(190, 24, 93, 0.18)'; }}
@@ -406,6 +417,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
               <Gift size={18} color="#be185d" />
               Make a Surprise Walk
             </button>
+            )}
           </div>
           <div style={{ marginTop: '16px' }}>
             <span 
@@ -966,7 +978,7 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
       </div>
 
       {/* Night garden: a surprise walk for a favourite person */}
-      <SurpriseWalkSection onOpen={onOpenGarden} />
+      {SHOW_SURPRISE_WALK && <SurpriseWalkSection onOpen={onOpenGarden} />}
 
       {/* Pop-up cards that a whole group signs (public/card) */}
       <PopupCardsSection />
