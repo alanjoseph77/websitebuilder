@@ -40,9 +40,6 @@
     { id: 'workshop', label: 'Santa\u2019s Workshop', blurb: 'A cosy fireside scene', group: 'Christmas' },
     { id: 'village', label: 'Silent Night Village', blurb: 'A sleigh over snowy rooftops', group: 'Christmas' },
     { id: 'lantern', label: 'Star Lantern Street', blurb: 'A festive Indian Christmas', group: 'Christmas' },
-    { id: 'farewell', label: 'Farewell', blurb: 'A hot-air balloon send-off', group: 'More occasions' },
-    { id: 'anniversary', label: 'Work anniversary', blurb: 'Another year, another summit', group: 'More occasions' },
-    { id: 'baby', label: 'New baby', blurb: 'The whole wood says hello', group: 'More occasions' },
   ]
   const isXmas = (d) => DESIGNS.find((x) => x.id === d)?.group === 'Christmas'
 
@@ -551,6 +548,8 @@
       if (ps[2]) ps[2].hidden = true
       const as = $('how-as')
       if (as) as.hidden = true
+      const labels = new Set([...DESIGNS.map((d) => d.label.toLowerCase()), 'christmas']) // the theatre is called "Christmas" inside the card
+      own.querySelectorAll('#how-occ button').forEach((b) => { b.hidden = !labels.has(b.textContent.trim().toLowerCase()) })
       if (!$('x-del')) {
         const b = document.createElement('button')
         b.id = 'x-del'
@@ -817,8 +816,8 @@
     m.innerHTML = `
       <header><a class="x-brand" href="/">otaga.in</a></header>
       <main>
-        <h1>Make a pop-up card</h1>
-        <p class="x-lead">Pick a design, share one link, and everyone signs the same 3D card. Free, no login.</p>
+        <h1>Make a Christmas card</h1>
+        <p class="x-lead">Pick a design, share one link, and everyone signs the same 3D pop-up card. Free, no login.</p>
         <form id="x-form">
           ${groups.map((gname) => `<h3>${gname}</h3><div class="x-designs">${DESIGNS.filter((d) => d.group === gname).map((d) => `
             <label class="x-design"><input type="radio" name="design" value="${d.id}" ${d.id === pre ? 'checked' : ''}>
@@ -891,7 +890,7 @@
   if (addr) {
     if (!ready()) showMessage('Cards are being set up', 'Please try this link again a little later.', false)
     else openCard(addr)
-  } else if (params.get('design') && location.hash === '#demo') {
+  } else if (DESIGNS.some((d) => d.id === params.get('design')) && location.hash === '#demo') {
     // try a design on this device only (nothing is saved online)
     loadEngine()
   } else {

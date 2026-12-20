@@ -1,4 +1,4 @@
-# Switching on pop-up cards (studio.otaga.in/card)
+# Switching on Christmas cards (studio.otaga.in/card)
 
 The cards page lives in `public/card`. It uses the Realtime Database you already have (the one the museum invites
 and gifts use) plus Firebase **anonymous sign-in**, which visitors never see. Sign-in is what lets the database rules
@@ -25,7 +25,7 @@ Until steps 1 and 2 are done, the page still works for trying the designs ("Try 
 - The web key is not a password. It is meant to be public; the rules in `database.rules.json` protect the data.
 - Words and notes are locked (AES-GCM) in the browser before upload, and the key is only in the link after the `#`,
   which browsers never send to a server. If a link is lost, the card cannot be read.
-- Cards close on 31 January (other designs after 45 days). After that, the rules stop anyone reading or signing them.
+- Cards close on 31 January. After that, the rules stop anyone reading or signing them.
   Closed cards stay in the database until you delete them, for example in the console under **Realtime Database**,
   `cards`. They are small (a card with 30 notes is well under 1 MB).
 - The card's maker is remembered on the device that made it. Opening the card on another device works for reading and
