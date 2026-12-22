@@ -20,8 +20,6 @@ SiteForge (hosted at https://studio.otaga.in/) is an open, modern web applicatio
 
 ### Export Engine
 - **HTML + CSS Zip**: Produces a standalone, minified, production-grade static bundle with no external framework dependencies.
-- **React Components**: Generates clean, idiomatic React (JSX) functional components ready to paste into Next.js, Vite, or Create React App.
-- **Tailwind Compatibility**: Option to format layout classes matching Tailwind utility conventions.
 
 ## 2. Walkable 3D Celebration Museum & Interactive Virtual Spaces
 

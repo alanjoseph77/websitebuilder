@@ -11,6 +11,15 @@ import PopupCardsSection from './PopupCardsSection';
 // The surprise walk is on hold: its menu items, buttons and section are hidden while this is false.
 // Links people have already been sent still open. Set it back to true to show it again.
 const SHOW_SURPRISE_WALK = false;
+const FAQ = [
+  ['Is SiteForge free?', 'Yes. The website builder, the 3D museum and the Christmas cards are free to use, and there is no account to make.'],
+  ['Can I download the code of my website?', 'Yes. SiteForge downloads your site as plain HTML, CSS and JavaScript in a zip file, so you can host it anywhere and change it later.'],
+  ['What is the 3D celebration museum?', 'A walkable 3D hall in the browser for a wedding, birthday or baby shower. You add names, details and up to nine photos, share one link, and guests walk around, look at the photos and leave wishes.'],
+  ['How do the group Christmas cards work?', 'Pick a 3D pop-up card design and share its link. Everyone who opens it can add a typed or drawn note and pass it on, and the person it is for opens the finished card. Notes are locked in the browser and only people with the link can read them.'],
+  ['Do guests need an app or an account?', 'No. Museums and cards open from a link in any modern phone or computer browser.'],
+];
+// the Christmas cards strip at the top of the page shows until 6 January, then hides by itself
+const SHOW_XMAS_STRIP = (() => { const d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 11 && day >= 1) || (m === 0 && day <= 6) })();
 
 export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum, onOpenGarden, hasProjects }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -58,8 +67,30 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           .lp-mobile-drawer { display: flex; flex-direction: column; gap: 12px; position: fixed; top: 68px; left: 16px; right: 16px; background: rgba(255,255,255,0.98); backdrop-filter: blur(20px); border: 1px solid #e5e7eb; border-radius: 20px; padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.18); z-index: 100; animation: mobile-drop 0.25s ease-out; }
         }
         .lp-brand { white-space: nowrap; flex-shrink: 0; }
+        .lp-xmas-strip { display: inline-flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; margin-bottom: 14px; background: linear-gradient(135deg, #7f1d1d, #b91c1c); color: #fff; border-radius: 30px; font-size: 0.88rem; text-decoration: none; box-shadow: 0 8px 22px rgba(185,28,28,0.28); max-width: 100%; }
+        .lp-xmas-strip b { font-weight: 800; color: #fde68a; }
+        .lp-xmas-go { display: inline-flex; align-items: center; gap: 4px; background: #fff; color: #991b1b; font-weight: 700; padding: 5px 11px; border-radius: 20px; white-space: nowrap; }
+        .lp-xmas-strip:hover .lp-xmas-go { background: #fde68a; }
+        @media (max-width: 480px) { .lp-xmas-strip { font-size: 0.8rem; gap: 8px; padding: 6px 6px 6px 12px; text-align: left; } }
+        .lp-faq { max-width: 760px; margin: 0 auto; padding: 90px 20px; }
+        .lp-faq h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -0.02em; color: #111827; margin: 0 0 24px; text-align: center; }
+        .lp-faq details { border-bottom: 1px solid #e5e7eb; padding: 18px 4px; }
+        .lp-faq summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: #111827; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+        .lp-faq summary::-webkit-details-marker { display: none; }
+        .lp-faq summary::after { content: '+'; color: #ea580c; font-size: 1.4rem; line-height: 1; }
+        .lp-faq details[open] summary::after { content: '–'; }
+        .lp-faq p { margin: 10px 0 0; color: #4b5563; line-height: 1.65; }
+        @media (max-width: 768px) { .lp-faq { padding: 56px 16px; } }
+        .lp-foot { background: #0b0f17; color: #9ca3af; padding: 56px 20px 28px; }
+        .lp-foot-in { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 40px; }
+        .lp-foot h4 { color: #fff; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 14px; }
+        .lp-foot a, .lp-foot button.lp-foot-link { display: block; color: #d1d5db; text-decoration: none; font-size: 0.95rem; padding: 5px 0; background: none; border: none; cursor: pointer; font-family: inherit; text-align: left; }
+        .lp-foot a:hover, .lp-foot button.lp-foot-link:hover { color: #fb923c; }
+        .lp-foot-base { max-width: 1100px; margin: 36px auto 0; padding-top: 20px; border-top: 1px solid #1f2937; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.85rem; }
+        .lp-foot-base a { display: inline; padding: 0; margin-left: 16px; font-size: 0.85rem; }
+        @media (max-width: 720px) { .lp-foot-in { grid-template-columns: 1fr 1fr; gap: 28px; } .lp-foot-brand { grid-column: 1 / -1; } .lp-foot-base a { margin: 0 16px 0 0; } }
         .lp-nav-mobile-3d { white-space: nowrap; flex-shrink: 0; }
-        @media (max-width: 480px) { 
+        @media (max-width: 640px) { 
           .lp-navbar { padding: 12px 16px; gap: 10px; }
           .lp-brand { font-size: 1.25rem !important; }
           .lp-brand-tag { display: none; } 
@@ -368,19 +399,27 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
 
         <div style={{ position: 'relative', zIndex: 10, maxWidth: '1000px', margin: '0 auto', padding: '0 20px' }}>
           
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: '#ffffff', borderRadius: '30px', border: '1px solid #e5e7eb', marginBottom: '24px', fontSize: '0.85rem', fontWeight: '600', color: '#111827', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
+          {SHOW_XMAS_STRIP && (
+            <a href="/card/?make" className="lp-xmas-strip">
+              <span aria-hidden="true">🎄</span>
+              <span><b>New:</b> Christmas cards the whole group signs</span>
+              <span className="lp-xmas-go">Make one <ArrowRight size={14} /></span>
+            </a>
+          )}
+          {SHOW_XMAS_STRIP && <br />}
+          <h1 style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: '#ffffff', borderRadius: '30px', border: '1px solid #e5e7eb', marginBottom: '24px', fontSize: '0.85rem', fontWeight: '600', color: '#111827', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
             <div style={{ width: '8px', height: '8px', background: '#ea580c', borderRadius: '50%' }}></div>
-            SiteForge Builder by OTAGA
-          </div>
+            Free Website Builder &amp; 3D Celebrations
+          </h1>
 
-          <h1 style={{ fontSize: 'clamp(2.3rem, 6.5vw, 5.5rem)', fontWeight: '800', lineHeight: '1.05', letterSpacing: '-0.03em', marginBottom: '24px', color: '#111827' }}>
+          <h2 style={{ fontSize: 'clamp(2.3rem, 6.5vw, 5.5rem)', fontWeight: '800', lineHeight: '1.05', letterSpacing: '-0.03em', marginBottom: '24px', color: '#111827' }}>
             We Design Digital <br /> Experiences That <br /> <span style={{ position: 'relative' }}>
               Drive Growth.
               <svg style={{ position: 'absolute', bottom: '-8px', left: 0, width: '100%', height: '12px' }} viewBox="0 0 100 12" preserveAspectRatio="none">
                 <path d="M0,10 Q50,0 100,10" fill="none" stroke="#ea580c" strokeWidth="3" />
               </svg>
             </span>
-          </h1>
+          </h2>
 
           <p style={{ fontSize: '1.15rem', color: '#4b5563', maxWidth: '550px', margin: '0 auto 40px auto', lineHeight: '1.6' }}>
             From branding to websites, we help ambitious companies turn ideas into measurable success without writing code.
@@ -1058,6 +1097,55 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           
         </div>
       </div>
+
+      {/* Questions (keep in step with the FAQ in index.html) */}
+      <section id="faq" className="lp-faq" aria-labelledby="lp-faq-title">
+        <h2 id="lp-faq-title">Questions</h2>
+        {FAQ.map(([q, a]) => (
+          <details key={q}>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </section>
+
+      {/* Footer */}
+      <footer className="lp-foot">
+        <div className="lp-foot-in">
+          <div className="lp-foot-brand">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '800', fontSize: '1.3rem', color: '#fff' }}>
+              <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: '#ea580c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ width: '7px', height: '7px', background: '#fff', borderRadius: '50%' }}></div>
+              </div>
+              SiteForge
+            </div>
+            <p style={{ margin: '12px 0 0', lineHeight: 1.6, maxWidth: '340px' }}>
+              Free website builder, 3D celebration museum and group Christmas cards. Made by OTAGA in India.
+            </p>
+          </div>
+          <div>
+            <h4>Make</h4>
+            <button className="lp-foot-link" onClick={onGetStarted}>A website</button>
+            <button className="lp-foot-link" onClick={onOpenMuseum}>A 3D museum</button>
+            <a href="/card/">A Christmas card</a>
+            <button className="lp-foot-link" onClick={() => scrollTo('templates')}>Templates</button>
+          </div>
+          <div>
+            <h4>OTAGA</h4>
+            <a href="https://otaga.in" target="_blank" rel="noopener noreferrer">otaga.in</a>
+            <a href="https://otaga.in/contact" target="_blank" rel="noopener noreferrer">Contact us</a>
+            <a href="https://www.instagram.com/otagaa_" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a href="https://www.linkedin.com/company/otaga" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          </div>
+        </div>
+        <div className="lp-foot-base">
+          <span>© {new Date().getFullYear()} OTAGA · Otaga Software Solutions</span>
+          <span>
+            <a href="/privacy/">Privacy</a>
+            <a href="https://otaga.in/legal-notice" target="_blank" rel="noopener noreferrer">Legal notice</a>
+          </span>
+        </div>
+      </footer>
 
       {/* Pricing Section Placeholder (Hidden for now)
       <div id="pricing" className="lp-padding" style={{ background: '#ffffff', textAlign: 'center', borderTop: '1px solid #f3f4f6' }}>

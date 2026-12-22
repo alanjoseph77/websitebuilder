@@ -7,8 +7,8 @@
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://studio.otaga.in/assets/img/landing1.png</image:loc>
-      <image:title>SiteForge by Otaga Studio - Free Website Builder</image:title>
+      <image:loc>https://studio.otaga.in/assets/img/og-siteforge.jpg</image:loc>
+      <image:title>SiteForge by OTAGA - Free Website Builder</image:title>
       <image:caption>Drag-and-drop website builder with production-ready code export and 3D interactive celebration spaces</image:caption>
     </image:image>
   </url>
@@ -22,6 +22,12 @@
       <image:title>Pop-up Christmas cards by Otaga Studio</image:title>
       <image:caption>3D pop-up Christmas cards that a whole group signs with one link: A Christmas Spectacular, Santa's Workshop, Silent Night Village and Star Lantern Street</image:caption>
     </image:image>
+  </url>
+  <url>
+    <loc>https://studio.otaga.in/privacy/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
   </url>
   <url>
     <loc>https://studio.otaga.in/llms.txt</loc>
