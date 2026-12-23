@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { BuilderProvider, useBuilder } from '../context/BuilderContext'
 import ElementRenderer from './ElementRenderer'
 import ScrollReveal from './ScrollReveal'
@@ -131,6 +131,16 @@ function SharedSiteContent({ onRemix, onExit, projectName }) {
 }
 
 export default function SharedSiteViewer({ project, onRemix, onExit }) {
+  // a shared site shows its own name and description in the browser tab
+  useEffect(() => {
+    const site = project?.theme?.site
+    if (!site) return
+    const before = document.title
+    if (site.name) document.title = site.name
+    const meta = document.querySelector('meta[name="description"]'), oldDesc = meta?.getAttribute('content')
+    if (meta && site.description) meta.setAttribute('content', site.description)
+    return () => { document.title = before; if (meta && oldDesc != null) meta.setAttribute('content', oldDesc) }
+  }, [project])
   if (!project) {
     return (
       <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', flexDirection: 'column', gap: '16px' }}>

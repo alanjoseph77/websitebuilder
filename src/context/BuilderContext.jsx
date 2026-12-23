@@ -305,9 +305,9 @@ function builderReducer(state, action) {
       const isComp = (state.components || []).some(c => c.id === state.currentPageId);
       
       const insertInCanvas = (canvas) => {
-        let parentToInsert = targetParentId
+        let parentToInsert = targetParentId === '__root__' ? null : targetParentId
         let indexToInsert = insertIndex
-        if (!parentToInsert && state.selectedElementId) {
+        if (!parentToInsert && targetParentId !== '__root__' && state.selectedElementId) {
           const found = findNodeWithContext(canvas.elements, state.selectedElementId)
           if (found && found.node && ['section', 'columns', 'container', 'flex', 'grid'].includes(found.node.type)) {
             parentToInsert = found.node.id
@@ -620,7 +620,7 @@ function getUndoAction(state, action) {
     }
     case 'UPDATE_THEME': {
       const { category, key } = action.payload;
-      const oldVal = state.theme[category][key];
+      const oldVal = (state.theme[category] || {})[key];
       return { type: 'UPDATE_THEME', payload: { category, key, value: oldVal } };
     }
     case 'UPDATE_PAGE_BG': {
@@ -680,6 +680,9 @@ function useUndoReducer(reducer, initialSt) {
 
   return [history.present, dispatch, history.past.length > 0, history.future.length > 0, resetHistory]
 }
+
+/* The element added most recently from the library: the canvas scrolls it into view once when it first appears. */
+export const justAdded = { id: null }
 
 export function BuilderProvider({ children, projectId, initialProject, initialPreviewMode = false }) {
   const [state, dispatch, canUndo, canRedo, resetHistory] = useUndoReducer(builderReducer, initialState)
@@ -802,7 +805,9 @@ export function BuilderProvider({ children, projectId, initialProject, initialPr
       children: (el.children || []).map(assignIds)
     })
     const newElement = assignIds(element)
+    justAdded.id = newElement.id
     dispatch({ type: 'ADD_ELEMENT', payload: { element: newElement, insertIndex, targetParentId } })
+    return newElement.id
   }, [dispatch])
 
   const updateElement = useCallback((id, updates) => {

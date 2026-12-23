@@ -189,6 +189,47 @@ function Field({ label, children }) {
   )
 }
 
+/*
+ * Site & SEO: what Google and link previews (WhatsApp, Instagram, LinkedIn) show for this website.
+ * Site-wide values live in theme.site; each page can override its own title and description.
+ */
+function SeoSettings({ site, page, isHome, setSite, setPage }) {
+  const desc = page?.seoDescription ?? ''
+  const siteDesc = site.description || ''
+  const count = (t) => <span style={{ float: 'right', color: t.length > 160 ? '#dc2626' : '#9ca3af', fontWeight: 500 }}>{t.length}/160</span>
+  const title = (page?.seoTitle || '').trim() || (site.name ? (isHome ? site.name : `${page?.name} · ${site.name}`) : page?.name || '')
+  const shown = (desc || siteDesc).trim()
+  return (
+    <div style={S.section}>
+      <div style={S.sectionTitle}>Site &amp; SEO</div>
+      <Field label="Website name">
+        <input style={S.input} value={site.name || ''} placeholder="e.g. Anu's Bakery" onChange={(e) => setSite('name', e.target.value)} />
+      </Field>
+      <Field label={<>What you do, in one sentence {count(siteDesc)}</>}>
+        <textarea style={S.textarea} rows={3} value={siteDesc} placeholder="e.g. Fresh cakes and cookies in Kochi, made to order. Order on WhatsApp." onChange={(e) => setSite('description', e.target.value)} />
+      </Field>
+      <Field label="Share picture (link to an image, 1200×630 is best)">
+        <input style={S.input} value={site.image || ''} placeholder="https://…/share.jpg" onChange={(e) => setSite('image', e.target.value)} />
+      </Field>
+      <Field label="Tab icon (an emoji or an image link)">
+        <input style={S.input} value={site.icon || ''} placeholder="🎂" onChange={(e) => setSite('icon', e.target.value)} />
+      </Field>
+      <div style={{ ...S.sectionTitle, marginTop: '14px' }}>This page</div>
+      <Field label="Page title (optional)">
+        <input style={S.input} value={page?.seoTitle || ''} placeholder={title || 'Page title'} onChange={(e) => setPage({ seoTitle: e.target.value })} />
+      </Field>
+      <Field label={<>Page description (optional) {count(desc)}</>}>
+        <textarea style={S.textarea} rows={2} value={desc} placeholder={siteDesc || 'Leave empty to use the sentence above'} onChange={(e) => setPage({ seoDescription: e.target.value })} />
+      </Field>
+      <div style={{ marginTop: '10px', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '12px', background: '#fff' }}>
+        <div style={{ fontSize: '0.68rem', color: '#6b7280', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 700 }}>On Google it looks like</div>
+        <div style={{ color: '#1a0dab', fontSize: '0.95rem', lineHeight: 1.3, marginBottom: '3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title || 'Your page title'}</div>
+        <div style={{ color: '#4d5156', fontSize: '0.78rem', lineHeight: 1.45 }}>{shown ? (shown.length > 160 ? shown.slice(0, 157) + '…' : shown) : <i style={{ color: '#9ca3af' }}>Add a sentence above so people know what you do.</i>}</div>
+      </div>
+    </div>
+  )
+}
+
 function ColorField({ label, value, onChange }) {
   return (
     <Field label={label}>
@@ -3623,6 +3664,7 @@ export default function PropertiesPanel({ onClose }) {
         <div style={{ overflowY: 'auto', flex: 1 }}>
           {globalTab === 'page' ? (
             <>
+              {!isEditingComponent && <SeoSettings site={(state.theme && state.theme.site) || {}} page={currentPage} isHome={state.pages[0]?.id === currentPage?.id} setSite={(k, v) => updateTheme('site', k, v)} setPage={(o) => updatePageSettings(currentPage.id, o)} />}
               <div style={S.section}>
                 <div style={S.sectionTitle}>Canvas Background</div>
                 <ColorField

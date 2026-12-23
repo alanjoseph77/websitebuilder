@@ -1067,14 +1067,6 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
                <button onClick={() => onGetStarted('portfolio')} style={{ marginTop: '20px', background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', padding: '10px 0', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s', width: '100%' }} onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.05)'} onMouseOut={e=>e.currentTarget.style.background='transparent'}>Use Template</button>
             </div>
             
-            <div style={{ background: '#1e293b', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-               <div style={{ height: '220px', background: '#0f172a', borderRadius: '12px', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
-                 <img src="/assets/img/make_preview.png" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }} alt="Make.com Automation Builder Mockup" />
-               </div>
-               <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: '#fff', marginBottom: '8px' }}>Make - Automation Builder</h3>
-               <p style={{ color: '#9ca3af', fontSize: '0.95rem', lineHeight: '1.5', flex: 1 }}>A visual workflow automation tool template inspired by platforms like Make.com.</p>
-               <button onClick={() => onGetStarted('make')} style={{ marginTop: '20px', background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', padding: '10px 0', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s', width: '100%' }} onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.05)'} onMouseOut={e=>e.currentTarget.style.background='transparent'}>Use Template</button>
-            </div>
 
             <div className="lp-proj-offset" style={{ background: '#1e293b', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden', padding: '24px', display: 'flex', flexDirection: 'column' }}>
                <div style={{ height: '220px', background: '#0f172a', borderRadius: '12px', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>

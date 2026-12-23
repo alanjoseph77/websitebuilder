@@ -12,15 +12,15 @@ export function trendHero(el, idx, allPages) {
         const tHLight = props.trendHighlight || 'brand'
         const tDesc = props.trendDescription || 'Brand cream is a sunshine cream good for your skin care.'
         const tCta = props.trendCtaText || 'Shop Now'
-        const tReviews = props.trendReviewCount || '10k+'
-        const tRating = props.trendRating || '4.5'
+        const tReviews = props.trendReviewCount || ''
+        const tRating = props.trendRating || ''
         const tImg = props.trendProductImage || 'https://placehold.co/280x380/e91e63/ffffff?text=Product'
         const tF1 = props.trendFeature1 || 'Organic'
         const tF1D = props.trendFeature1Desc || 'Natural ingredients delivered fresh.'
         const tF2 = props.trendFeature2 || 'Aroma'
         const tF2D = props.trendFeature2Desc || 'Refreshing scents for all skin types.'
         const tF3 = props.trendFeature3 || 'Botanic'
-        const tF3D = props.trendFeature3Desc || 'Plant-based formulas with proven results.'
+        const tF3D = props.trendFeature3Desc || ''
         const tVidText = props.trendVideoText || 'SEE PRODUCT VIDEO NOW'
         const tVidLink = props.trendVideoLink || ''
         const tBg = styles?.backgroundColor || '#ffffff'
@@ -47,19 +47,13 @@ export function trendHero(el, idx, allPages) {
     <h1 class="trend-hero-heading" style="color:${tText}">${headingHTML}</h1>
     <p class="trend-hero-desc">${escHtml(tDesc)}</p>
     <a href="${normalizeHref(props.trendCtaHref || '#')}" class="trend-hero-cta" style="background-color:${tAccent}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg> ${escHtml(tCta)}</a>
-    <div class="trend-hero-social">
-      <div class="trend-hero-avatars">
-        <img src="https://images.unsplash.com/photo-1491528323818-fdd1faba62cc?auto=format&fit=facearea&facepad=2&w=64&h=64&q=80" alt="" class="trend-avatar" />
-        <img src="https://images.unsplash.com/photo-1550525811-e5869dd03032?auto=format&fit=facearea&facepad=2&w=64&h=64&q=80" alt="" class="trend-avatar" />
-        <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2&w=64&h=64&q=80" alt="" class="trend-avatar" />
-        <div class="trend-avatar-count">${escHtml(tReviews)}</div>
-      </div>
+    ${tRating ? `<div class="trend-hero-social">
       <div class="trend-hero-rating">
         <span class="trend-star">&#9733;</span>
         <strong class="trend-rating-num" style="color:${tText}">${escHtml(tRating)}</strong>
-        <span class="trend-rating-sub">(review rating)</span>
+        ${tReviews ? `<span class="trend-rating-sub">${escHtml(tReviews)}</span>` : ''}
       </div>
-    </div>
+    </div>` : ''}
   </div>
 
   <div class="trend-hero-center">

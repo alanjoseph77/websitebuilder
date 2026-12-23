@@ -21,7 +21,7 @@ export async function downloadSite(state, uploadedImages = []) {
 
   // Generate HTML for each page (using resolved paths)
   resolvedPages.forEach((page) => {
-    const html = generatePageHTML(page, resolvedPages)
+    const html = generatePageHTML(page, resolvedPages, theme)
     zip.file(getPageFilename(page), html)
   })
 

@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react'
-import { useBuilder } from '../context/BuilderContext'
+import React, { useState, useRef, useEffect } from 'react'
+import { useBuilder, justAdded } from '../context/BuilderContext'
 import { getElementDefault } from '../data/elementTypes'
 import ElementRenderer from './ElementRenderer'
 
@@ -79,6 +79,19 @@ export default function CanvasElement({ element, index, parentId = null, totalCo
   const [hovered, setHovered] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [dragOverPos, setDragOverPos] = useState(null) // 'top' or 'bottom'
+
+  // a section just added from the library: bring it into view and give it a short glow so people see where it went
+  const boxRef = useRef(null)
+  useEffect(() => {
+    if (justAdded.id !== element.id || !boxRef.current) return
+    const node = boxRef.current
+    const t = setTimeout(() => {
+      justAdded.id = null
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      if (node.animate) node.animate([{ boxShadow: '0 0 0 0 rgba(79,110,247,0)' }, { boxShadow: '0 0 0 6px rgba(79,110,247,.45)' }, { boxShadow: '0 0 0 0 rgba(79,110,247,0)' }], { duration: 1400, iterations: 2 })
+    }, 60)
+    return () => clearTimeout(t)
+  }, [element.id])
   
   if (element.props?.hidden) return null;
   const isLocked = element.props?.locked || false;
@@ -164,10 +177,13 @@ export default function CanvasElement({ element, index, parentId = null, totalCo
   }
 
   const visible = isSelected || hovered
+
   const canHaveChildren = ['section', 'container', 'flex', 'grid', 'columns'].includes(element.type)
 
   return (
     <div
+      ref={boxRef}
+      data-el-id={element.id}
       onClick={handleClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

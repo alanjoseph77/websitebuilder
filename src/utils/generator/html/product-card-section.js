@@ -16,7 +16,7 @@ export function productCardSection(el, idx, allPages) {
         const pcPrice = escHtml(props.pcPrice || '$1499.00')
         const pcBtn1 = escHtml(props.pcBtnPrimary || 'Add To Cart')
         const pcBtn2 = escHtml(props.pcBtnSecondary || 'Buy Now')
-        const pcRating = parseFloat(props.pcRating || 4.8)
+        const pcRating = parseFloat(props.pcRating || 0)
         const pcRevText = escHtml(props.pcReviewText || 'Read all reviews')
         const pcRevHref = escHtml(props.pcReviewHref || '#')
         const filled = Math.round(pcRating)
@@ -53,11 +53,11 @@ export function productCardSection(el, idx, allPages) {
             <button class="pc-btn-secondary" style="color:${pcAccent};border-color:${pcAccent}">${pcBtn2}</button>
           </div>
         </div>
-        <div class="pc-rating">
+${props.pcRating ? `<div class="pc-rating">
           <div class="pc-stars">${stars}</div>
           <span class="pc-rating-num" style="color:${pcColor}">${pcRating} / 5</span>
           <a href="${pcRevHref}" class="pc-review-link">${pcRevText}</a>
-        </div>
+        </div>` : ''}
         <div class="pc-feats-wrap">
           <p class="pc-feats-label">Customer Benefits</p>
           <div class="pc-feats">${feats}</div>

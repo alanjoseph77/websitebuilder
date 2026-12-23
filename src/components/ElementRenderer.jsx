@@ -1324,7 +1324,7 @@ function ProductCardSection({ element }) {
   const price = props.pcPrice || '$1499.00'
   const btnPrimary = props.pcBtnPrimary || 'Add To Cart'
   const btnSecond = props.pcBtnSecondary || 'Buy Now'
-  const rating = parseFloat(props.pcRating || '4.8')
+  const rating = parseFloat(props.pcRating || '0')
   const reviewText = props.pcReviewText || 'Read all reviews'
   const reviewHref = props.pcReviewHref || '#'
   const features = props.pcFeatures || [
@@ -1356,16 +1356,18 @@ function ProductCardSection({ element }) {
                 <button style={{ backgroundColor: 'transparent', color: accent, border: `1px solid ${accent}`, padding: '12px 28px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}>{btnSecond}</button>
               </div>
             </div>
-            {/* Rating */}
+            {/* Rating: shown only when the owner adds their own */}
+            {props.pcRating && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{ display: 'flex', gap: '2px' }}>
                 {[1, 2, 3, 4, 5].map(n => (
                   <span key={n} style={{ opacity: n <= filledStars ? 1 : 0.25 }}>{PC_STAR}</span>
                 ))}
               </div>
-              <span style={{ fontSize: '14px', fontWeight: 600, color: textColor }}>{props.pcRating || '4.8'} / 5</span>
+              <span style={{ fontSize: '14px', fontWeight: 600, color: textColor }}>{props.pcRating} / 5</span>
               <a href={reviewHref} onClick={(e) => handleLink(e, reviewHref, props.pcReviewLinkType || 'url')} style={{ fontSize: '14px', color: '#3b82f6', textDecoration: 'underline', textUnderlineOffset: '3px' }}>{reviewText}</a>
             </div>
+            )}
             {/* Features */}
             <div style={{ paddingTop: '24px', borderTop: '1px solid #f3f4f6' }}>
               <p style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#9ca3af', marginBottom: '20px' }}>Customer Benefits</p>
@@ -2779,7 +2781,7 @@ function FoodHero({ element }) {
   const desc = props.foodHeroDesc || 'Fresh, chef-quality meals delivered straight to your door from the best local kitchens.'
   const ctaText = props.foodHeroCtaText || 'Start Ordering'
   const ctaHref = props.foodHeroCtaHref || '#'
-  const trustText = props.foodHeroTrustText || 'Trusted by 10,000+ foodies'
+  const trustText = props.foodHeroTrustText || ''
   const image = props.foodHeroImage || 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=800'
   const badgeText = props.foodHeroBadgeText || '50% OFF'
   const badgeSub = props.foodHeroBadgeSub || 'First Order'
@@ -2831,15 +2833,9 @@ function FoodHero({ element }) {
               </div>
             </a>
           </div>
-          {/* Trust avatars */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', justifyContent: isSmall ? 'center' : 'flex-start' }}>
-            <div style={{ display: 'flex' }}>
-              {[4, 5, 6].map(n => (
-                <img key={n} src={`https://i.pravatar.cc/100?u=${n}`} alt="" style={{ width: '34px', height: '34px', borderRadius: '50%', border: `2px solid ${dark}`, marginLeft: n === 4 ? 0 : '-10px', objectFit: 'cover' }} />
-              ))}
-            </div>
-            <p style={{ fontSize: '0.82rem', fontWeight: '700', color: '#9ca3af', margin: 0 }}>{trustText}</p>
-          </div>
+          {trustText && (
+            <p style={{ fontSize: '0.82rem', fontWeight: '700', color: '#9ca3af', margin: 0, textAlign: isSmall ? 'center' : 'left' }}>{trustText}</p>
+          )}
         </div>
 
         {/* Right: image */}
@@ -3099,7 +3095,7 @@ function WinzyHero({ element }) {
   const cStep = props.wzCardStep || '01/10'
   const cTag = props.wzCardTag || 'Tour'
   const cDesc = props.wzCardDesc || 'Explore Brazil with local flavors and guided adventures'
-  const uCount = props.wzUsersCount || '10K+ users'
+  const uCount = props.wzUsersCount || ''
   const textRot = props.wzRotateText || 'Explore more • Explore more • Explore more • '
   const bg = styles?.backgroundColor || '#0a0a0a'
   const color = styles?.color || '#ffffff'
@@ -3213,13 +3209,7 @@ function WinzyHero({ element }) {
 
         <div className="wz-footer">
           <div className="wz-users">
-            <div className="wz-avatars">
-              <img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=100&h=100&fit=crop" className="wz-avatar" alt="" />
-              <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop" className="wz-avatar" alt="" />
-              <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop" className="wz-avatar" alt="" />
-              <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop" className="wz-avatar" alt="" />
-            </div>
-            <p className="wz-users-text">{uCount}</p>
+            {uCount && <p className="wz-users-text">{uCount}</p>}
           </div>
 
           <div className="wz-rotator">
@@ -4020,15 +4010,15 @@ function TrendHero({ element, isPreview }) {
   const highlight = props.trendHighlight || 'brand'
   const description = props.trendDescription || 'Brand cream is a sunshine cream good for your skin care.'
   const ctaText = props.trendCtaText || 'Shop Now'
-  const reviewCount = props.trendReviewCount || '10k+'
-  const rating = props.trendRating || '4.5'
+  const reviewCount = props.trendReviewCount || ''
+  const rating = props.trendRating || ''
   const imgSrc = props.trendProductImage || 'https://placehold.co/280x380/e91e63/ffffff?text=Product'
   const feature1 = props.trendFeature1 || 'Organic'
   const feature1Desc = props.trendFeature1Desc || 'Natural ingredients delivered fresh.'
   const feature2 = props.trendFeature2 || 'Aroma'
   const feature2Desc = props.trendFeature2Desc || 'Refreshing scents for all skin types.'
   const feature3 = props.trendFeature3 || 'Botanic'
-  const feature3Desc = props.trendFeature3Desc || 'Plant-based formulas with proven results.'
+  const feature3Desc = props.trendFeature3Desc || ''
   const videoText = props.trendVideoText || 'SEE PRODUCT VIDEO NOW'
   const videoLink = props.trendVideoLink || ''
   const bgColor = styles?.backgroundColor || '#ffffff'
@@ -4078,24 +4068,14 @@ function TrendHero({ element, isPreview }) {
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
           {ctaText}
         </a>
-        {/* Social proof */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
-          <div style={{ display: 'flex' }}>
-            {[
-              'https://images.unsplash.com/photo-1491528323818-fdd1faba62cc?auto=format&fit=facearea&facepad=2&w=64&h=64&q=80',
-              'https://images.unsplash.com/photo-1550525811-e5869dd03032?auto=format&fit=facearea&facepad=2&w=64&h=64&q=80',
-              'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2&w=64&h=64&q=80',
-            ].map((src, i) => (
-              <img key={i} src={src} alt="" style={{ width: '34px', height: '34px', borderRadius: '50%', border: '2px solid #fff', marginLeft: i === 0 ? 0 : '-9px', objectFit: 'cover', flexShrink: 0 }} />
-            ))}
-            <div style={{ width: '34px', height: '34px', borderRadius: '50%', border: '2px solid #fff', marginLeft: '-9px', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.58rem', fontWeight: '800', color: '#94a3b8', flexShrink: 0 }}>{reviewCount}</div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+        {/* Rating: shown only when the owner adds their own */}
+        {rating && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '4px' }}>
             <span style={{ color: '#f59e0b', fontSize: '1.1rem', lineHeight: 1 }}>★</span>
             <span style={{ fontWeight: '800', fontSize: '0.88rem', color: textColor }}>{rating}</span>
-            <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>(review rating)</span>
+            {reviewCount && <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>{reviewCount}</span>}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Center: Product image with splash */}

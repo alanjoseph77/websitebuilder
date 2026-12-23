@@ -1367,6 +1367,150 @@ export const ELEMENT_CATEGORIES = [
   }
 ]
 
+/*
+ * The library as people see it: a plain name that says what each section is, the group it sits in,
+ * and which designs are no longer offered. Hidden designs still render and export, so projects
+ * that already use them keep working.
+ */
+const LIBRARY = {
+  // Navbars
+  'trend-navbar': ['Navbars', 'Shop navbar with search', 'Logo, links, a search box and a cart button'],
+  'lumora-navbar': ['Navbars', 'Elegant serif navbar', 'Serif logo, links, search and bag icons'],
+  'food-navbar': ['Navbars', 'Bold restaurant navbar', 'Chunky outlined buttons, great for food and cafes'],
+  'moco-navbar': ['Navbars', 'Dark navbar', 'Dark bar with orange accent; full-screen menu on phones'],
+  'creative-navbar': ['Navbars', 'Simple navbar', 'Name on the left, links on the right'],
+  'solemate-navbar': ['Navbars', 'Store navbar, logo in the middle', 'Search on the left, logo and links in the middle, cart'],
+  'qi-navbar': ['Navbars', 'Luxury navbar, logo in the middle', 'Links either side of a centred serif logo'],
+  'veluno-navbar': ['Navbars', 'Store navbar with icons', 'Categories, search, wishlist, cart and profile'],
+  'winzy-navbar': ['Navbars', 'Floating navbar with button', 'Rounded floating bar with a call-to-action button'],
+  // Heroes
+  'trend-hero': ['Heroes', 'Product hero with highlights', 'Big headline, product photo and three highlight cards'],
+  'lumora-hero': ['Heroes', 'Split hero with product card', 'Headline and button beside a large photo'],
+  'creative-hero': ['Heroes', 'Full-screen photo slideshow', 'Photos change on their own behind a title'],
+  'solemate-hero': ['Heroes', 'Five-photo hero', 'Five tall photos, each with a button on hover'],
+  'qi-hero': ['Heroes', 'Big serif headline', 'Two giant words around a portrait photo'],
+  'veluno-hero': ['Heroes', 'Dark headline hero', 'Large centred headline on a dark background'],
+  'winzy-hero': ['Heroes', 'Hero with photo card', 'Background photo, headline and a small feature card'],
+  // About and features
+  'present-section': ['About & features', 'Four features and a heading', 'Four feature cards beside a heading and button'],
+  'lumora-story': ['About & features', 'Our story', 'Two photos beside your story'],
+  'sell-home-section': ['About & features', 'How it works, 3 steps', 'Heading on the left, three step cards on the right'],
+  'perks-section': ['About & features', 'Benefits with a photo', 'Photo beside four short benefits'],
+  // Shop
+  'lumora-products': ['Shop', 'Product cards (4)', 'Four products with price and an add button'],
+  'solemate-products': ['Shop', 'Product grid (6)', 'Six products with price and an add button'],
+  'qi-products': ['Shop', 'Product collection (3)', 'Three tall product photos in a staggered row'],
+  'solemate-categories': ['Shop', 'Shop categories with tabs', 'Tabs that switch between groups of photos'],
+  'product-card-section': ['Shop', 'One product spotlight', 'One product with photo, price and two buttons'],
+  'aether-product-section': ['Shop', 'Product page with gallery', 'Photo gallery, details and a buy box'],
+  // Restaurant
+  'food-hero': ['Restaurant', 'Restaurant hero', 'Big name, a short line and an order button'],
+  'food-categories': ['Restaurant', 'Menu categories', 'Six round-cornered category buttons'],
+  'food-items': ['Restaurant', 'Dishes with prices', 'Dish cards with photo, price and a button'],
+  // Portfolio
+  'creative-projects': ['Portfolio', 'Project grid', 'Four project cards with photo and link'],
+  // Footers
+  'lumora-footer': ['Footers', 'Simple centred footer', 'Logo, a row of links and copyright'],
+  'food-footer': ['Footers', 'Rounded dark footer', 'Name, a short line and social buttons'],
+  'creative-footer': ['Footers', 'One-line footer', 'Copyright on the left, social icons on the right'],
+  'solemate-footer': ['Footers', 'Black footer with links', 'Links and social icons on black'],
+}
+/*
+ * Sample words people can safely publish by mistake: no made-up ratings, user counts, awards or health
+ * claims, no gibberish names, prices in rupees. Merged over the props above.
+ */
+const SAMPLE = {
+  'present-section': {
+    presentHeading: 'What we do', presentDesc: 'Two lines about your work: who you help and how you help them.', presentBtnText: 'See our work',
+    presentCard1Title: 'Design', presentCard1Desc: 'One line about this service.', presentCard2Title: 'Build', presentCard2Desc: 'One line about this service.',
+    presentCard3Title: 'Grow', presentCard3Desc: 'One line about this service.', presentCard4Title: 'Support', presentCard4Desc: 'One line about this service.',
+  },
+  'trend-hero': {
+    trendHeading: 'Bring your brand to life', trendHighlight: 'brand', trendDescription: 'One short line about what you sell and who it is for.',
+    trendReviewCount: '', trendRating: '', trendFeature1: 'Natural', trendFeature1Desc: 'Say what makes it special.',
+    trendFeature2: 'Gentle', trendFeature2Desc: 'Add a second reason to choose it.', trendFeature3: 'Fresh', trendFeature3Desc: 'Add a third reason here.', trendVideoText: 'WATCH THE VIDEO',
+  },
+  'lumora-hero': { tagline: 'New collection', productName: 'Your best product', productDesc: 'A short line about this product: what it is and why people love it.' },
+  'lumora-story': {
+    title: 'How we started', storyP1: 'Tell people how your business began and what you care about. Keep it short and personal.',
+    storyP2: 'Add a second line about what makes you different.', ctaText: 'Read our story',
+  },
+  'lumora-products': {
+    tagline: 'Shop', title: 'Featured products',
+    products: [
+      { id: 1, tag: 'NEW', name: 'Face serum', category: 'SERUM', price: '₹899', oldPrice: '₹1,099', image: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&q=80&w=400' },
+      { id: 2, tag: '', name: 'Cleansing balm', category: 'CLEANSERS', price: '₹499', image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&q=80&w=400' },
+      { id: 3, tag: '', name: 'Night cream', category: 'MOISTURIZERS', price: '₹1,250', image: 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?auto=format&fit=crop&q=80&w=400' },
+      { id: 4, tag: 'SALE', name: 'Eye cream', category: 'TREATMENTS', price: '₹780', image: 'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&q=80&w=400' },
+    ],
+  },
+  'lumora-footer': { brand: 'Your Brand', copyright: '© 2026 YOUR BRAND' },
+  'food-hero': { foodHeroDesc: 'Fresh food from our kitchen to your table. Say what you serve and where.', foodHeroTrustText: '', foodHeroBadgeText: 'NEW', foodHeroBadgeSub: 'Menu' },
+  'food-items': {
+    foodItemsTitle: 'Popular dishes',
+  },
+  'sell-home-section': {
+    shHeading: 'How it works.', shHighlight: 'Three simple steps.', shDesc: 'Explain in one or two lines how people work with you.', shBtnText: 'Get started',
+    shStep1Title: 'Tell us what you need', shStep1Desc: 'Send a message or call. We listen and suggest the best way forward.',
+    shStep2Title: 'We get to work', shStep2Desc: 'We share updates as we go, so you always know where things stand.',
+    shStep3Title: 'You get the result', shStep3Desc: 'Everything is ready on the day we agreed. Then we stay in touch.',
+  },
+  'perks-section': { perksHeading: 'Why choose us' },
+  'product-card-section': {
+    pcTitle: 'Product name', pcDescription: 'Two lines about the product: what it does and who it is for.', pcPrice: '₹4,999', pcRating: '', pcReviewText: '',
+  },
+  'creative-hero': { ccHeading: 'Your Name', ccSubtitle: 'Photography · Design · Art' },
+  'creative-footer': { ccCopyright: '© 2026 Your Name' },
+  'solemate-products': {
+    smFeaturedTitle: 'Featured products',
+  },
+  'aether-product-section': { afTitle: 'Product name', afSubtitle: 'One line about it', afPrice: '₹49,999' },
+  'qi-products': {},
+  'veluno-hero': { vlTag1: 'New season', vlTag2: 'Gift ready', vlTag3: 'Shop online' },
+  'winzy-hero': { wzUsersCount: '' },
+  'testimonial': { text: 'Add a few words a happy customer said about you.', author: 'Customer name', role: 'City or company' },
+}
+const NOT_OFFERED = new Set([
+  'make-navbar', 'make-hero', 'make-features', 'make-integrations', 'make-pricing', 'make-footer',
+  'puzzle-navbar', 'puzzle-hero', 'smart-home-dashboard', 'trusted-brands',
+  'agensea-navbar', 'agensea-hero', 'homehero-navbar', 'homehero-hero',
+  'lumora-marquee', 'moco-hero', 'skyline-hero',
+])
+for (const cat of ELEMENT_CATEGORIES) {
+  for (const el of cat.elements) {
+    const m = LIBRARY[el.type]
+    if (m) { el.group = m[0]; el.label = m[1]; el.description = m[2] }
+    if (NOT_OFFERED.has(el.type)) el.hidden = true
+    const fix = SAMPLE[el.type]
+    if (fix) for (const k in fix) if (fix[k] !== undefined) el.props[k] = fix[k]
+    // names and prices inside lists
+    if (el.type === 'solemate-products' && Array.isArray(el.props.smProducts)) {
+      const names = [['Running shoe', '₹1,899'], ['Canvas sneaker', '₹1,499'], ['Leather boot', '₹3,499'], ['Slip-on', '₹999'], ['High-top sneaker', '₹2,299'], ['Sandal', '₹799']]
+      el.props.smProducts = el.props.smProducts.map((p, i) => ({ ...p, name: (names[i] || names[0])[0], price: (names[i] || names[0])[1] }))
+    }
+    if (el.type === 'qi-products' && Array.isArray(el.props.qiProducts)) {
+      const sub = ['Light and floral', 'Golden and calm', 'Soft and sweet'], price = ['₹450', '₹520', '₹600']
+      el.props.qiProducts = el.props.qiProducts.map((p, i) => ({ ...p, subtitle: sub[i] || p.subtitle, price: price[i] || p.price }))
+    }
+    if (el.type === 'food-items' && Array.isArray(el.props.foodItems)) {
+      const menu = [['Veg burger', '₹149', 'Crispy patty, cheese, lettuce and tomato'], ['Margherita pizza', '₹299', 'Thin crust, tomato and mozzarella'], ['Paneer tikka roll', '₹179', 'Grilled paneer, onions and mint chutney'], ['Healthy bowl', '₹249', 'Rice, beans, roasted veggies and a light dressing']]
+      el.props.foodItems = el.props.foodItems.map((p, i) => menu[i] ? { ...p, name: menu[i][0], price: menu[i][1], desc: menu[i][2] } : p)
+    }
+    if (el.type === 'perks-section' && Array.isArray(el.props.perksItems)) {
+      const perks = [['Fast replies', 'We answer messages the same day, so you are never left waiting.'], ['Fair prices', 'Clear prices up front, with no surprises later.'], ['Friendly team', 'Real people who know their work and enjoy helping.'], ['Easy to reach', 'Call, message or visit us. Whatever suits you.']]
+      const badge = ['Quick', 'Honest', 'Local', 'Open']
+      el.props.perksItems = el.props.perksItems.map((p, i) => perks[i] ? { ...p, badge: badge[i], title: perks[i][0], desc: perks[i][1] } : p)
+    }
+    if (el.type === 'faq' && Array.isArray(el.props.faqs)) {
+      el.props.faqs = [
+        { q: 'How do I place an order?', a: 'Write the steps here, for example: message us on WhatsApp or use the contact form.' },
+        { q: 'Where are you located?', a: 'Add your address or the areas you serve.' },
+        { q: 'What are your opening hours?', a: 'Add your days and times here.' },
+      ]
+    }
+  }
+}
+
 export const ALL_ELEMENT_TYPES = ELEMENT_CATEGORIES.flatMap((cat) => cat.elements)
 
 export function getElementDefault(type) {

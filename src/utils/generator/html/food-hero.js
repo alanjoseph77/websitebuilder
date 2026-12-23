@@ -16,7 +16,7 @@ export function foodHero(el, idx, allPages) {
         const fhDesc = props.foodHeroDesc || 'Fresh, chef-quality meals delivered straight to your door from the best local kitchens.'
         const fhCtaText = props.foodHeroCtaText || 'Start Ordering'
         const fhCtaHref = props.foodHeroCtaHref || '#'
-        const fhTrustText = props.foodHeroTrustText || 'Trusted by 10,000+ foodies'
+        const fhTrustText = props.foodHeroTrustText || ''
         const fhImage = props.foodHeroImage || 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=800'
         const fhBadgeText = props.foodHeroBadgeText || '50% OFF'
         const fhBadgeSub = props.foodHeroBadgeSub || 'First Order'
@@ -40,14 +40,7 @@ export function foodHero(el, idx, allPages) {
           </span>
         </a>
       </div>
-      <div class="fh-trust">
-        <div class="fh-avatars">
-          <img src="https://i.pravatar.cc/100?u=4" class="fh-avatar" style="border-color:${fhDark}" alt="">
-          <img src="https://i.pravatar.cc/100?u=5" class="fh-avatar" style="border-color:${fhDark}" alt="">
-          <img src="https://i.pravatar.cc/100?u=6" class="fh-avatar" style="border-color:${fhDark}" alt="">
-        </div>
-        <p class="fh-trust-text">${escHtml(fhTrustText)}</p>
-      </div>
+      ${fhTrustText ? `<div class="fh-trust"><p class="fh-trust-text">${escHtml(fhTrustText)}</p></div>` : ''}
     </div>
     <div class="fh-right">
       <div class="fh-blob"></div>

@@ -156,7 +156,33 @@ export function generateElementHTML(el, idx) {
 }
 
 // ── Full sidebar-layout page HTML ─────────────────────────────────────────────
-function generateSidebarPageHTML(page, allPages, sidebarEl, mainEls) {
+
+/*
+ * The <head> lines that search engines and link previews read: title, description, share picture,
+ * icon and language, from the project's Site settings (theme.site) and the page's own title/description.
+ */
+export function seoHead(page, allPages, theme, fallbackTitle) {
+  const site = (theme && theme.site) || {}
+  const isHome = !allPages || !allPages.length || allPages[0].id === page.id
+  const title = (page.seoTitle || '').trim() ||
+    (site.name ? (isHome ? site.name : `${page.name} · ${site.name}`) : fallbackTitle)
+  const desc = ((page.seoDescription || '').trim() || (site.description || '').trim()).slice(0, 300)
+  const img = (site.image || '').trim()
+  const icon = (site.icon || '').trim()
+  const iconHref = !icon ? '' : /^(https?:|data:|\/|\.)/.test(icon) || /\.(png|svg|ico|jpg|jpeg|webp)$/i.test(icon)
+    ? icon
+    : `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${icon}</text></svg>`)}`
+  const lines = [`<title>${escHtml(title)}</title>`]
+  if (desc) lines.push(`<meta name="description" content="${escHtml(desc)}" />`)
+  lines.push(`<meta property="og:type" content="website" />`, `<meta property="og:title" content="${escHtml(title)}" />`)
+  if (site.name) lines.push(`<meta property="og:site_name" content="${escHtml(site.name)}" />`)
+  if (desc) lines.push(`<meta property="og:description" content="${escHtml(desc)}" />`)
+  if (img) lines.push(`<meta property="og:image" content="${escHtml(img)}" />`, `<meta name="twitter:card" content="summary_large_image" />`)
+  if (iconHref) lines.push(`<link rel="icon" href="${escHtml(iconHref)}" />`)
+  return lines.join('\n  ')
+}
+
+function generateSidebarPageHTML(page, allPages, sidebarEl, mainEls, theme) {
   const props = sidebarEl.props || {}
   const styles = sidebarEl.styles || {}
   const isTabs = props.navTemplate === 'sidebar-tabs'
@@ -172,11 +198,11 @@ function generateSidebarPageHTML(page, allPages, sidebarEl, mainEls) {
   const mobileBrandInitial = brand.charAt(0).toUpperCase()
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escHtml((theme && theme.site && theme.site.lang) || 'en')}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escHtml(page.name)} — ${escHtml(brand)}</title>
+  ${seoHead(page, allPages, theme, `${page.name} — ${brand}`)}
   <link rel="stylesheet" href="styles.css" />
   ${page.elements.some(e => ['trusted-brands', 'skyline-hero'].includes(e.type)) ? '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />' : ''}
   ${page.elements.some(e => e.type === 'skyline-hero') ? '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">' : ''}
@@ -1967,13 +1993,13 @@ function sbToggleCollapse() {
 })();
 `
 
-export function generatePageHTML(page, allPages) {
+export function generatePageHTML(page, allPages, theme) {
   const firstEl = page.elements[0]
   const isSidebarPage = firstEl?.type === 'navbar' &&
     ['sidebar', 'sidebar-tabs'].includes(firstEl?.props?.navTemplate)
 
   if (isSidebarPage) {
-    return generateSidebarPageHTML(page, allPages, firstEl, page.elements.slice(1))
+    return generateSidebarPageHTML(page, allPages, firstEl, page.elements.slice(1), theme)
   }
 
   // Standard page
@@ -1982,11 +2008,11 @@ export function generatePageHTML(page, allPages) {
     .join('\n\n')
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escHtml((theme && theme.site && theme.site.lang) || 'en')}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escHtml(page.name)}</title>
+  ${seoHead(page, allPages, theme, page.name)}
   <link rel="stylesheet" href="styles.css" />
   ${page.elements.some(e => ['trusted-brands', 'skyline-hero'].includes(e.type)) ? '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />' : ''}
   ${page.elements.some(e => ['skyline-hero', 'lumora-navbar', 'lumora-hero', 'lumora-story', 'lumora-products'].includes(e.type)) ? '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap" rel="stylesheet">' : ''}

@@ -83,9 +83,13 @@ const ELEMENT_ICONS = {
 
 const CATEGORY_ICONS = {
   'Navbars': Menu,
-  'Hero Sections': Star,
-  'Features & Content': Sparkles,
-  'Products & Store': ShoppingBag,
+  'Heroes': Star,
+  'About & features': Sparkles,
+  'Shop': ShoppingBag,
+  'Restaurant': ShoppingBag,
+  'Portfolio': LayoutTemplate,
+  'More sections': Sparkles,
+  'Simple sections': LayoutTemplate,
   'Footers': PanelBottom,
   'Templates': Sparkles,
   'Sections': LayoutTemplate,
@@ -96,25 +100,22 @@ const CATEGORY_ICONS = {
 }
 
 const DISPLAY_CATEGORIES = []
+// ready-made sections are shown by what they are for; designs marked hidden are no longer offered
+const GROUPS = [
+  ['Navbars', 80], ['Heroes', 180], ['About & features', 180], ['Shop', 180],
+  ['Restaurant', 180], ['Portfolio', 180], ['Footers', 80],
+]
 ELEMENT_CATEGORIES.forEach(cat => {
   if (cat.name === 'Templates') {
-    const navbars = cat.elements.filter(el => el.type.endsWith('-navbar') || el.type === 'navbar')
-    const heroes = cat.elements.filter(el => el.type.endsWith('-hero') || el.type === 'hero')
-    const products = cat.elements.filter(el => el.type.endsWith('-products') || el.type.endsWith('-product-section') || el.type.includes('product') || el.type.includes('categories'))
-    const footers = cat.elements.filter(el => el.type.endsWith('-footer') || el.type === 'footer')
-    const navbarSet = new Set(navbars.map(el => el.type))
-    const heroSet = new Set(heroes.map(el => el.type))
-    const productSet = new Set(products.map(el => el.type))
-    const footerSet = new Set(footers.map(el => el.type))
-    const others = cat.elements.filter(el => !navbarSet.has(el.type) && !heroSet.has(el.type) && !productSet.has(el.type) && !footerSet.has(el.type))
-    
-    if (navbars.length) DISPLAY_CATEGORIES.push({ name: 'Navbars', elements: navbars, isLarge: true, previewHeight: 80 })
-    if (heroes.length) DISPLAY_CATEGORIES.push({ name: 'Hero Sections', elements: heroes, isLarge: true, previewHeight: 180 })
-    if (others.length) DISPLAY_CATEGORIES.push({ name: 'Features & Content', elements: others, isLarge: true, previewHeight: 180 })
-    if (products.length) DISPLAY_CATEGORIES.push({ name: 'Products & Store', elements: products, isLarge: true, previewHeight: 180 })
-    if (footers.length) DISPLAY_CATEGORIES.push({ name: 'Footers', elements: footers, isLarge: true, previewHeight: 80 })
+    const offered = cat.elements.filter(el => !el.hidden)
+    for (const [name, h] of GROUPS) {
+      const els = offered.filter(el => el.group === name)
+      if (els.length) DISPLAY_CATEGORIES.push({ name, elements: els, isLarge: true, previewHeight: h })
+    }
+    const rest = offered.filter(el => !GROUPS.some(([n]) => n === el.group))
+    if (rest.length) DISPLAY_CATEGORIES.push({ name: 'More sections', elements: rest, isLarge: true, previewHeight: 180 })
   } else {
-    DISPLAY_CATEGORIES.push({ ...cat, isLarge: cat.name === 'Sections' })
+    DISPLAY_CATEGORIES.push({ ...cat, name: cat.name === 'Advanced' ? 'Simple sections' : cat.name, isLarge: cat.name === 'Sections' })
   }
 })
 
@@ -393,10 +394,15 @@ export default function ElementsPanel({ onSelectElement }) {
     }
     const el = { type: elementDef.type, props: { ...elementDef.props }, styles: { ...elementDef.styles } }
     if (elementDef.componentId) el.componentId = elementDef.componentId
-    addElement(el)
-    
-    setToastMsg(elementDef.label || elementDef.type)
-    setTimeout(() => setToastMsg(null), 2400)
+    // navbars always go to the very top of the page; everything else goes after what is there
+    const isNav = el.type === 'navbar' || el.type.endsWith('-navbar')
+    const page = (state.pages || []).find(p => p.id === state.currentPageId)
+    const hadNav = isNav && page && page.elements.some(e => e.type === 'navbar' || e.type.endsWith('-navbar'))
+    if (isNav) addElement(el, 0, '__root__')
+    else addElement(el)
+
+    setToastMsg(hadNav ? `${elementDef.label || elementDef.type} at the top. Delete the old navbar below it if you don't need it.` : `Added ${elementDef.label || elementDef.type}`)
+    setTimeout(() => setToastMsg(null), 4000)
     if (onSelectElement) onSelectElement()
   }
 
@@ -457,7 +463,7 @@ export default function ElementsPanel({ onSelectElement }) {
           justifyContent: 'space-between',
           boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)',
         }}>
-          <span>✓ Added {toastMsg} to canvas</span>
+          <span>✓ {toastMsg}</span>
         </div>
       )}
 

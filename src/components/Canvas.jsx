@@ -165,6 +165,19 @@ export default function Canvas({ leftOpen, setLeftOpen, rightOpen, setRightOpen,
   const [showGrid, setShowGrid] = useState(false)
   const [isMobileScreen, setIsMobileScreen] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768)
 
+  // Esc closes the full-screen preview, or else clears the selection
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      const t = e.target
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      if (previewMode) setPreviewMode(false)
+      else selectElement(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [previewMode, setPreviewMode, selectElement])
+
   useEffect(() => {
     const handleResize = () => setIsMobileScreen(window.innerWidth <= 768)
     window.addEventListener('resize', handleResize)
@@ -356,7 +369,7 @@ export default function Canvas({ leftOpen, setLeftOpen, rightOpen, setRightOpen,
   }
 
   return (
-    <div style={{
+    <div onClick={(e) => { if (e.target === e.currentTarget && !previewMode) handleCanvasClick() }} style={{
       flex: 1,
       overflow: 'auto',
       WebkitOverflowScrolling: 'touch',
@@ -480,10 +493,11 @@ export default function Canvas({ leftOpen, setLeftOpen, rightOpen, setRightOpen,
             {getBreadcrumbs().map((crumb, idx, arr) => (
               <React.Fragment key={crumb.id || idx}>
                 <span 
-                  onClick={() => crumb.id !== 'body' && selectElement(crumb.id)}
+                  onClick={() => selectElement(crumb.id === 'body' ? null : crumb.id)}
+                  title={crumb.id === 'body' ? 'Page and site settings' : undefined}
                   style={{
                     color: idx === arr.length - 1 ? '#3b82f6' : 'inherit', 
-                    cursor: crumb.id !== 'body' ? 'pointer' : 'default',
+                    cursor: 'pointer',
                     textTransform: 'capitalize'
                   }}
                 >

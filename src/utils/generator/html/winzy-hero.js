@@ -17,7 +17,7 @@ export function winzyHero(el, idx, allPages) {
         const cStep = escHtml(props.wzCardStep || '01/10')
         const cTag = escHtml(props.wzCardTag || 'Tour')
         const cDesc = escHtml(props.wzCardDesc || 'Explore Brazil with local flavors and guided adventures')
-        const uCount = escHtml(props.wzUsersCount || '10K+ users')
+        const uCount = escHtml(props.wzUsersCount || '')
         const textRot = escHtml(props.wzRotateText || 'Explore more • Explore more • Explore more • ')
 
         return `<section class="wz-hero" style="background-color:${bg};color:${color}">
@@ -54,15 +54,7 @@ export function winzyHero(el, idx, allPages) {
     </div>
     
     <div class="wz-footer">
-      <div class="wz-users">
-        <div class="wz-avatars">
-          <img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=100&h=100&fit=crop" class="wz-avatar" alt=""/>
-          <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop" class="wz-avatar" alt=""/>
-          <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop" class="wz-avatar" alt=""/>
-          <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop" class="wz-avatar" alt=""/>
-        </div>
-        <p class="wz-users-text">${uCount}</p>
-      </div>
+      <div class="wz-users">${uCount ? `<p class="wz-users-text">${uCount}</p>` : ''}</div>
       
       <div class="wz-rotator">
         <div class="wz-rotator-inner">
