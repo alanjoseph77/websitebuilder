@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react'
+import { BLOCKS, isBlock } from '../blocks'
 import { useBuilder } from '../context/BuilderContext'
 import {
   FileText, Palette, Box, Monitor, Zap, Settings,
@@ -226,6 +227,84 @@ function SeoSettings({ site, page, isHome, setSite, setPage }) {
         <div style={{ color: '#1a0dab', fontSize: '0.95rem', lineHeight: 1.3, marginBottom: '3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title || 'Your page title'}</div>
         <div style={{ color: '#4d5156', fontSize: '0.78rem', lineHeight: 1.45 }}>{shown ? (shown.length > 160 ? shown.slice(0, 157) + '…' : shown) : <i style={{ color: '#9ca3af' }}>Add a sentence above so people know what you do.</i>}</div>
       </div>
+    </div>
+  )
+}
+
+/*
+ * Edit fields for a ready-made block, built from the block's own field list (src/blocks/sections.js).
+ * Lists (services, quotes, photos…) can be added to, removed and reordered.
+ */
+function BlockFields({ element, updateElement }) {
+  const block = BLOCKS[element.type]
+  const props = { ...block.defaults, ...(element.props || {}) }
+  const set = (k, v) => updateElement(element.id, { props: { [k]: v } })
+  return (
+    <div style={S.section}>
+      <div style={S.sectionTitle}>{block.label}</div>
+      {block.fields.map((f) => <BlockField key={f.key} field={f} value={props[f.key]} onChange={(v) => set(f.key, v)} />)}
+      <button
+        onClick={() => { if (window.confirm('Put back the sample words and settings of this section?')) updateElement(element.id, { props: JSON.parse(JSON.stringify(block.defaults)) }) }}
+        style={{ marginTop: '8px', background: 'none', border: 'none', color: '#6b7280', fontSize: '0.75rem', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}
+      >Reset to sample</button>
+    </div>
+  )
+}
+
+function BlockField({ field, value, onChange }) {
+  const f = field
+  if (f.type === 'color') return <ColorField label={f.label} value={value} onChange={onChange} />
+  if (f.type === 'image') return <ImageField label={f.label} value={value} onChange={onChange} />
+  if (f.type === 'textarea') return <Field label={f.label}><textarea style={S.textarea} rows={3} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></Field>
+  if (f.type === 'select') return (
+    <Field label={f.label}>
+      <select style={S.select} value={value ?? f.options[0]} onChange={(e) => onChange(e.target.value)}>
+        {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </Field>
+  )
+  if (f.type === 'list') return <BlockList field={f} value={Array.isArray(value) ? value : []} onChange={onChange} />
+  return <Field label={f.label}><input style={S.input} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></Field>
+}
+
+function BlockList({ field, value, onChange }) {
+  const [open, setOpen] = useState(0)
+  const items = value
+  const put = (i, k, v) => onChange(items.map((it, j) => (j === i ? { ...it, [k]: v } : it)))
+  const move = (i, d) => { const j = i + d; if (j < 0 || j >= items.length) return; const next = [...items]; [next[i], next[j]] = [next[j], next[i]]; onChange(next); setOpen(j) }
+  const remove = (i) => { onChange(items.filter((_, j) => j !== i)); setOpen(-1) }
+  const add = () => {
+    const blank = Object.fromEntries(field.item.map((f) => [f.key, f.type === 'select' ? f.options[0] : '']))
+    const like = items[items.length - 1]
+    onChange([...items, like ? { ...blank, ...Object.fromEntries(field.item.filter((f) => f.type === 'select').map((f) => [f.key, like[f.key] ?? f.options[0]])) } : blank])
+    setOpen(items.length)
+  }
+  const title = (it, i) => {
+    const t = field.item.map((f) => it[f.key]).find((v) => typeof v === 'string' && v.trim() && !/^(https?:|blob:|data:)/.test(v))
+    return (t || `Item ${i + 1}`).split('\n')[0].slice(0, 40)
+  }
+  const btn = { background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: '0.8rem', padding: '2px 5px' }
+  return (
+    <div style={{ marginBottom: '14px' }}>
+      <div style={{ ...S.label, marginBottom: '6px' }}>{field.label} <span style={{ color: '#9ca3af', fontWeight: 500 }}>({items.length})</span></div>
+      {items.map((it, i) => (
+        <div key={i} style={{ border: '1px solid #e5e7eb', borderRadius: '8px', marginBottom: '6px', background: open === i ? '#fafafa' : '#fff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '7px 8px', cursor: 'pointer' }} onClick={() => setOpen(open === i ? -1 : i)}>
+            <span style={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title(it, i)}</span>
+            <button title="Move up" style={btn} onClick={(e) => { e.stopPropagation(); move(i, -1) }}>↑</button>
+            <button title="Move down" style={btn} onClick={(e) => { e.stopPropagation(); move(i, 1) }}>↓</button>
+            <button title="Remove" style={{ ...btn, color: '#dc2626' }} onClick={(e) => { e.stopPropagation(); remove(i) }}>✕</button>
+          </div>
+          {open === i && (
+            <div style={{ padding: '4px 10px 10px' }}>
+              {field.item.map((f) => <BlockField key={f.key} field={f} value={it[f.key]} onChange={(v) => put(i, f.key, v)} />)}
+            </div>
+          )}
+        </div>
+      ))}
+      {(!field.max || items.length < field.max) && (
+        <button onClick={add} style={{ width: '100%', padding: '8px', border: '1px dashed #cbd5e1', borderRadius: '8px', background: '#fff', color: '#2563eb', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}>+ Add</button>
+      )}
     </div>
   )
 }
@@ -3781,7 +3860,7 @@ export default function PropertiesPanel({ onClose }) {
         <span>{isChild ? 'Child Element' : 'Properties'}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ fontSize: '0.68rem', background: isChild ? '#f0fdf4' : '#eff6ff', color: isChild ? '#16a34a' : '#4f6ef7', padding: '2px 8px', borderRadius: '4px', fontWeight: '600' }}>
-            {activeElement.type}
+            {isBlock(activeElement.type) ? BLOCKS[activeElement.type].label : activeElement.type}
           </span>
           <button
             onClick={handleDelete}
@@ -3885,7 +3964,9 @@ export default function PropertiesPanel({ onClose }) {
       </div>
 
       <div style={{ overflowY: 'auto', flex: 1 }}>
-        {activeTab === 'content' && <ContentTab element={activeElement} updateElement={activeUpdateElement} />}
+        {activeTab === 'content' && (isBlock(activeElement.type)
+          ? <BlockFields element={activeElement} updateElement={activeUpdateElement} />
+          : <ContentTab element={activeElement} updateElement={activeUpdateElement} />)}
         {activeTab === 'style' && <StyleTab element={activeElement} updateElement={activeUpdateElement} />}
         {activeTab === 'layout' && (
           <div style={{ padding: '16px', color: '#6b7280', fontSize: '0.8rem', textAlign: 'center' }}>

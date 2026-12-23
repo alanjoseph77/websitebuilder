@@ -1,4 +1,5 @@
 import React, { useState, createContext, useContext } from 'react'
+import { isBlock, blockHTML, blockHTMLForDevice } from '../blocks'
 import { useBuilder } from '../context/BuilderContext'
 import ScrollReveal from './ScrollReveal'
 import { normalizeStyles } from '../utils/styleUtils'
@@ -4745,10 +4746,31 @@ function FoodFooter({ element }) {
   )
 }
 
+/* A ready-made block: its own HTML and styles. Links don't navigate inside the editor. */
+const BlockView = React.memo(function BlockView({ element }) {
+  // while editing, layouts follow the device picked in the toolbar; previews and shared sites use the real screen
+  const { viewportWidth, previewMode } = useBuilder()
+  const isNew = element.styles && (element.styles.desktop || element.styles.mobile || element.styles.tablet || element.styles.hover)
+  const html = React.useMemo(() => (previewMode ? blockHTML(element) : blockHTMLForDevice(element, viewportWidth)), [element.type, element.props, viewportWidth, previewMode])
+  const stop = (e) => {
+    const a = e.target.closest && e.target.closest('a')
+    if (!a) return
+    e.preventDefault()
+    const h = a.getAttribute('href') || ''
+    if (h.startsWith('#') && h.length > 1) {
+      const t = e.currentTarget.ownerDocument.getElementById(h.slice(1))
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+  return <div className={isNew ? `el-${element.id}` : undefined} style={isNew ? undefined : (element.styles || {})} onClickCapture={stop} dangerouslySetInnerHTML={{ __html: html }} />
+})
+
 export default function ElementRenderer({ element, isPreview = false, childrenSlot = null, sidebarOnly = false }) {
   const { type, props } = element
   
   if (props?.hidden) return null;
+  // ready-made blocks render the same HTML the export writes
+  if (isBlock(type)) return <BlockView element={element} />
 
   const isNewStyleFormat = element.styles && (element.styles.desktop || element.styles.mobile || element.styles.tablet || element.styles.hover)
   const styles = isNewStyleFormat ? {} : (element.styles || {})

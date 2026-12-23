@@ -1,3 +1,5 @@
+import { BLOCK_ELEMENTS } from '../blocks'
+
 export const ELEMENT_CATEGORIES = [
   {
     name: 'Templates',
@@ -1476,6 +1478,9 @@ const NOT_OFFERED = new Set([
   'agensea-navbar', 'agensea-hero', 'homehero-navbar', 'homehero-hero',
   'lumora-marquee', 'moco-hero', 'skyline-hero',
 ])
+// the new ready-made blocks come first in their groups
+ELEMENT_CATEGORIES[0].elements.unshift(...BLOCK_ELEMENTS)
+
 for (const cat of ELEMENT_CATEGORIES) {
   for (const el of cat.elements) {
     const m = LIBRARY[el.type]

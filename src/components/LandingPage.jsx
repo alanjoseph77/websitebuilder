@@ -1040,6 +1040,16 @@ export default function LandingPage({ onGetStarted, onGoDashboard, onOpenMuseum,
           </div>
           
           <div className="lp-projects-grid">
+            <div style={{ background: '#1e293b', borderRadius: '20px', border: '2px solid #ea580c', overflow: 'hidden', padding: '24px', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+               <span style={{ position: 'absolute', top: '14px', right: '14px', zIndex: 2, background: '#ea580c', color: '#fff', fontSize: '0.72rem', fontWeight: 800, padding: '4px 10px', borderRadius: '999px' }}>NEW</span>
+               <div style={{ height: '220px', background: '#0f172a', borderRadius: '12px', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
+                 <img src="/assets/img/tpl-business.jpg" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} alt="Local business website template with WhatsApp, services, prices and contact" loading="lazy" />
+               </div>
+               <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: '#fff', marginBottom: '8px' }}>Local Business - Ready to use</h3>
+               <p style={{ color: '#9ca3af', fontSize: '0.95rem', lineHeight: '1.5', flex: 1 }}>A complete page for a shop, cafe, studio or service: WhatsApp buttons, services, prices, reviews, questions and a contact map.</p>
+               <button onClick={() => onGetStarted('business')} style={{ marginTop: '20px', background: '#ea580c', border: '1px solid #ea580c', padding: '10px 0', borderRadius: '8px', color: '#fff', fontWeight: '700', cursor: 'pointer', width: '100%' }}>Use Template</button>
+            </div>
+
             <div style={{ background: '#1e293b', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden', padding: '24px', display: 'flex', flexDirection: 'column' }}>
                <div style={{ height: '220px', background: '#0f172a', borderRadius: '12px', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
                  <img src="https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=600&q=80" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }} alt="Trend Fashion Apparel Store" />

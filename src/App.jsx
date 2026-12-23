@@ -102,6 +102,14 @@ function TemplateLoader({ templateId }) {
         createElement('lumora-products'),
         createElement('lumora-footer')
       ])
+    } else if (templateId === 'business') {
+      // a complete small-business page built from the ready-made blocks
+      // one accent colour across the page (lighter on the two dark bands)
+      loadTemplate(['sf-navbar', 'sf-hero-local', 'sf-services', 'sf-about', 'sf-facts', 'sf-testimonials', 'sf-pricing', 'sf-gallery', 'sf-faq', 'sf-cta', 'sf-contact', 'sf-footer'].map((t) => {
+        const el = createElement(t)
+        el.props = { ...el.props, accent: t === 'sf-facts' || t === 'sf-footer' ? '#fdba74' : '#e8590c' }
+        return el
+      }))
     } else if (templateId === 'food') {
       loadTemplate([
         createElement('food-navbar'),

@@ -21,7 +21,7 @@ export async function downloadSite(state, uploadedImages = []) {
 
   // Generate HTML for each page (using resolved paths)
   resolvedPages.forEach((page) => {
-    const html = generatePageHTML(page, resolvedPages, theme)
+    const html = keepFirstBlockStyles(generatePageHTML(page, resolvedPages, theme))
     zip.file(getPageFilename(page), html)
   })
 
@@ -113,4 +113,17 @@ ${imageNote}
 
 Happy building! 🚀
 `
+}
+
+/* each ready-made block carries its styles; a page only needs one copy per block type */
+function keepFirstBlockStyles(html) {
+  const seen = new Set()
+  let base = false
+  return html.replace(/<style data-sfb="([^"]+)">([\s\S]*?)<\/style>/g, (m, type, css) => {
+    if (seen.has(type)) return ''
+    seen.add(type)
+    if (base) css = css.replace(/^\.sfb\{--sfb-a[\s\S]*?\.sfb-ph em\{font-style:normal\}\n?/, '')
+    base = true
+    return `<style data-sfb="${type}">${css}</style>`
+  })
 }

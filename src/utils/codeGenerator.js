@@ -1,4 +1,5 @@
 import { htmlGenerators } from './generator/html/index.js';
+import { isBlock, blockHTML } from '../blocks'
 /**
  * Generates clean HTML/CSS code from builder state.
  */
@@ -139,7 +140,7 @@ export function generateElementHTML(el, idx) {
   // Compute the inner HTML, then wrap with id so anchor links (#element-id) work in downloads
   const innerHtml = (() => {
 
-    const generator = htmlGenerators[type] || htmlGenerators['default'];
+    const generator = isBlock(type) ? blockHTML : (htmlGenerators[type] || htmlGenerators['default']);
     if (generator) {
       return generator(el, idx, el.allPages);
     }

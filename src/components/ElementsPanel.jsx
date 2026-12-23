@@ -88,6 +88,8 @@ const CATEGORY_ICONS = {
   'Shop': ShoppingBag,
   'Restaurant': ShoppingBag,
   'Portfolio': LayoutTemplate,
+  'People': Sparkles,
+  'Contact': Sparkles,
   'More sections': Sparkles,
   'Simple sections': LayoutTemplate,
   'Footers': PanelBottom,
@@ -102,8 +104,8 @@ const CATEGORY_ICONS = {
 const DISPLAY_CATEGORIES = []
 // ready-made sections are shown by what they are for; designs marked hidden are no longer offered
 const GROUPS = [
-  ['Navbars', 80], ['Heroes', 180], ['About & features', 180], ['Shop', 180],
-  ['Restaurant', 180], ['Portfolio', 180], ['Footers', 80],
+  ['Navbars', 80], ['Heroes', 180], ['About & features', 180], ['People', 180], ['Shop', 180],
+  ['Restaurant', 180], ['Portfolio', 180], ['Contact', 180], ['Footers', 100],
 ]
 ELEMENT_CATEGORIES.forEach(cat => {
   if (cat.name === 'Templates') {
