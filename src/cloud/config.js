@@ -7,5 +7,5 @@
  */
 export const firebase = {
   projectId: 'otagastudio',
-  apiKey: '',
+  apiKey: 'AIzaSyCK38lLxwBWviWN1JCTKbZRfJT08OkwZKA',
 }

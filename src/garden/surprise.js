@@ -10,6 +10,7 @@ const STORE = 'surprise-walk-v1'
 const PHOTO_STORE = 'surprise-walk-photos-v1'
 const HASH = '#w='
 const OLD_HASH = '#walk=' // the long links made before; they still open
+const MAKE_HASH = '#make-walk' // opens the maker straight away: studio.otaga.in/#make-walk
 
 export const MAX_NOTES = 6
 export const MAX = { gifts: 3, frames: 8, wishes: 5, screen: 10 }
@@ -217,6 +218,8 @@ const BROKEN = { broken: true, gift: { to: '', from: '', notes: [], letter: '', 
 /** Read a surprise out of the address bar. Returns null when there is none. */
 export function surpriseFromAddress() {
   const hash = window.location.hash
+  // a direct link to the maker, while its buttons on the landing page are hidden
+  if (hash === MAKE_HASH) return { edit: true }
   try {
     if (hash.startsWith(HASH)) return read(unpack(hash.slice(HASH.length)), [4])
     if (hash.startsWith(OLD_HASH)) return read(unpackOld(hash.slice(OLD_HASH.length)), [1, 2, 3])

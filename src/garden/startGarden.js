@@ -44,7 +44,7 @@ var offs=[], disposed=false, rafId=0;
 function listen(el,type,fn,o){el.addEventListener(type,fn,o);offs.push(function(){el.removeEventListener(type,fn,o)})}
 
 var LOW=matchMedia('(pointer:coarse)').matches;
-var DPR=Math.min(window.devicePixelRatio||1,LOW?1.5:2);
+var DPR=Math.min(window.devicePixelRatio||1,LOW?1.25:1.5);
 renderer.setPixelRatio(DPR);
 /* phones held upright see more of the garden with a wider lens */
 function baseFov(){return innerWidth<innerHeight*.8?78:66}
@@ -243,14 +243,14 @@ var water=null;
 (function(){var geo=new THREE.CircleGeometry(15.6,72);
   if(!LOW){
     var rip=[];for(var i=0;i<8;i++)rip.push(new THREE.Vector3(999,999,-99));
-    water=new Reflector(geo,{clipBias:.003,textureWidth:Math.round(innerWidth*DPR*.5),textureHeight:Math.round(innerHeight*DPR*.5),color:0x8a92aa,shader:{
+    water=new Reflector(geo,{clipBias:.003,textureWidth:Math.round(innerWidth*DPR*.3),textureHeight:Math.round(innerHeight*DPR*.3),color:0x8a92aa,shader:{
       uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},uT:{value:0},uR:{value:rip}},
       vertexShader:'uniform mat4 textureMatrix;varying vec4 vU;varying vec3 vW;void main(){vU=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:'uniform vec3 color;uniform sampler2D tDiffuse;uniform float uT;uniform vec3 uR[8];varying vec4 vU;varying vec3 vW;\n'+N3+
         'void main(){vec2 off=vec2(n3(vec3(vW.xz*.7,uT*.25))-.5,n3(vec3(vW.zx*.7+9.,uT*.22))-.5)*.03;float rp=0.;'+
         'for(int i=0;i<8;i++){float age=uT-uR[i].z;if(age>0.&&age<4.){float d=distance(vW.xz,uR[i].xy);rp+=sin(d*7.-age*5.5)*exp(-abs(d-age*.8)*2.5)*(1.-age/4.);}}'+
         'off+=vec2(rp*.018,rp*.012);vec4 b=vU;b.xy+=off*b.w;vec3 rf=texture2DProj(tDiffuse,b).rgb;vec3 c=mix(vec3(.01,.02,.045),rf*color,.8)+rp*vec3(.025,.035,.06);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'}});
-    var before=water.onBeforeRender;water.onBeforeRender=function(a,b,c){hideInMirror.forEach(function(o){o.visible=false});before.call(this,a,b,c);hideInMirror.forEach(function(o){o.visible=true})};
+    var before=water.onBeforeRender;water.onBeforeRender=function(a,b,c){var was=hideInMirror.map(function(o){var v=o.visible;o.visible=false;return v});before.call(this,a,b,c);hideInMirror.forEach(function(o,i){o.visible=was[i]})};
   }else water=null;
   var w=water||new THREE.Mesh(geo,flat(0x0c1830));w.rotation.x=-Math.PI/2;w.position.y=WATER;scene.add(w);
 })();
@@ -497,7 +497,7 @@ lamp.castShadow=true; lamp.shadow.mapSize.set(LOW?512:1024,LOW?512:1024); lamp.s
 
 // ~~ the moon's shadows, kept to the patch of garden around you ~~
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-moonL.castShadow=true; moonL.shadow.mapSize.set(LOW?1024:2048,LOW?1024:2048); moonL.shadow.bias=-.0005; moonL.shadow.normalBias=.05;
+moonL.castShadow=true; moonL.shadow.autoUpdate=false; moonL.shadow.needsUpdate=true; moonL.shadow.mapSize.set(LOW?1024:2048,LOW?1024:2048); moonL.shadow.bias=-.0005; moonL.shadow.normalBias=.05;
 (function(sc){sc.left=sc.bottom=-32;sc.right=sc.top=32;sc.near=1;sc.far=230;sc.updateProjectionMatrix()})(moonL.shadow.camera);
 scene.add(moonL.target);
 scene.traverse(function(o){if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}});
@@ -507,7 +507,7 @@ scene.traverse(function(o){if(o.isMesh&&o.material&&o.material.isMeshStandardMat
 // ~~ soft flat round bright things ~~
 var composer=null;
 try{
-  composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(4,4,{samples:!LOW&&DPR<1.5?4:0}));
+  composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(4,4,{samples:!LOW&&DPR<=1.5?4:0}));
   composer.addPass(new RenderPass(scene,camera));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.7,.55,.55));
 }catch(err){composer=null}
@@ -999,7 +999,7 @@ function resize(){var w=innerWidth,h=innerHeight;renderer.setPixelRatio(DPR);ren
 listen(window,'resize',resize); resize();
 /* on a slow device draw fewer pixels rather than stutter */
 var slowMs=0, slowN=0;
-function keepSmooth(ms){if(!opt.adaptive||!begun||ms>400)return;slowMs+=ms;if(++slowN<50)return;if(slowMs/slowN>30&&DPR>.75){DPR=Math.max(.75,DPR*.8);resize()}slowMs=slowN=0}
+function keepSmooth(ms){if(!opt.adaptive||!begun||ms>400)return;slowMs+=ms;if(++slowN<30)return;if(slowMs/slowN>22){var rt=composer&&composer.renderTarget1;if(rt&&rt.samples){[rt,composer.renderTarget2].forEach(function(t){t.samples=0;t.dispose()})}else if(DPR>.75){DPR=Math.max(.75,DPR*.8);resize()}}slowMs=slowN=0}
 var still=matchMedia('(prefers-reduced-motion:reduce)').matches, last=performance.now(), clock=0, roamT=0, atHouse=false, atDeck=false, lastStep=0;
 
 /* how far towards a target something moves in dt, at a given rate */
@@ -1105,7 +1105,7 @@ function garden(dt,speed){
   [sky,stars].forEach(function(o){o.position.copy(camera.position)});
   moon.position.copy(moonDir).multiplyScalar(820).add(camera.position);moonHalo.position.copy(moon.position);
   /* the moon's shadow box stays centred on you, snapped to whole metres so shadows do not crawl */
-  var mx=Math.round(me.x),mz=Math.round(me.z);moonL.target.position.set(mx,0,mz);moonL.position.set(mx+moonDir.x*110,moonDir.y*110,mz+moonDir.z*110);
+  var mx=Math.round(me.x),mz=Math.round(me.z);moonT-=dt;if(mx!==moonX||mz!==moonZ||moonT<=0){moonX=mx;moonZ=mz;moonT=.2;moonL.shadow.needsUpdate=true}moonL.target.position.set(mx,0,mz);moonL.position.set(mx+moonDir.x*110,moonDir.y*110,mz+moonDir.z*110);
   shootingStar(dt);
   mist.forEach(function(o){var u=o.userData,t=clock*u.v+u.p;o.position.x=u.x+3*Math.sin(t);o.position.z=u.z+3*Math.cos(t*.8)});
   lendLights(dt);
@@ -1116,6 +1116,7 @@ function garden(dt,speed){
 var xmas=null, SUMMERFOG=new THREE.Color(0x0b1430), WINTERFOG=new THREE.Color(0x18223c), HEMIG=new THREE.Color(0x0e1220), HEMIW=new THREE.Color(0x2c3650);
 function winter(){var k=snow.uSnow.value;BASEFOG.copy(SUMMERFOG).lerp(WINTERFOG,k);if(stage.state.t<0)scene.fog.color.copy(BASEFOG);scene.fog.density=.016+.008*k;hemi.groundColor.copy(HEMIG).lerp(HEMIW,k);petals.visible=flies.visible=k<.5;if(xmas)xmas.update(k,house.state.on)}
 /* now and then a star falls across a random part of the sky */
+var moonX=NaN, moonZ=NaN, moonT=0;
 var shootDir=new THREE.Vector3(), shootTip=new THREE.Vector3();
 function shootingStar(dt){
   if(shootA<0){shootT-=dt;if(shootT>0||still)return;shootA=0;
@@ -1169,9 +1170,43 @@ function frame(now){
   else if(!held)move(dt);
   var speed=head(dt);
   garden(dt,speed);
+  nearOnly();
   if(composer)composer.render();else renderer.render(scene,camera);
   rafId=requestAnimationFrame(frame);
 }
+/* every big scatter (grass, flowers, leaves, reeds, stones) was one mesh over the whole garden, all drawn every frame,
+   even behind you. Cut each into tiles the camera can skip; ground clutter also stops drawing past NEAR metres.
+   A tile shares its parent's buffers and material and gets its own bounds, which this three.js reads from the geometry. */
+var tiles=[], NEAR=30;
+(function(){
+  var keep=[lampGlow,tags,toro], mx=new THREE.Matrix4(), cc=new THREE.Color(), p=new THREE.Vector3(), sc=new THREE.Vector3(), qq=new THREE.Quaternion(), moved=new Map();
+  scene.children.slice().forEach(function(o){
+    if(!o.isInstancedMesh||o.count<150||keep.indexOf(o)>=0)return;
+    var geo=o.geometry;if(!geo.boundingSphere)geo.computeBoundingSphere();var gr=geo.boundingSphere.radius+geo.boundingSphere.center.length();
+    /* low and small things are clutter: drawn only near you, in finer tiles */
+    var low=true,big=0;
+    for(var i=0;i<o.count;i++){o.getMatrixAt(i,mx);mx.decompose(p,qq,sc);var s=Math.max(sc.x,sc.y,sc.z);if(s>big)big=s;if(p.y-height(p.x,p.z)>1.3)low=false}
+    var small=low&&gr*big<1.2, CELL=small?10:20, cells=new Map();
+    for(i=0;i<o.count;i++){o.getMatrixAt(i,mx);p.setFromMatrixPosition(mx);var key=Math.floor(p.x/CELL)+':'+Math.floor(p.z/CELL);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(i)}
+    if(cells.size<2)return;
+    var map=new Array(o.count);
+    cells.forEach(function(ids){
+      var g=new THREE.BufferGeometry();g.index=geo.index;for(var a in geo.attributes)g.setAttribute(a,geo.attributes[a]);g.groups=geo.groups;
+      var t=new THREE.InstancedMesh(g,o.material,ids.length),ctr=new THREE.Vector3(),r=0;
+      ids.forEach(function(i,j){o.getMatrixAt(i,mx);t.setMatrixAt(j,mx);if(o.instanceColor){o.getColorAt(i,cc);t.setColorAt(j,cc)}map[i]=[t,j];ctr.add(p.setFromMatrixPosition(mx))});
+      ctr.multiplyScalar(1/ids.length);
+      ids.forEach(function(i){o.getMatrixAt(i,mx);mx.decompose(p,qq,sc);r=Math.max(r,p.distanceTo(ctr)+gr*Math.max(sc.x,sc.y,sc.z))});
+      g.boundingSphere=new THREE.Sphere(ctr,r+.5);
+      t.castShadow=o.castShadow;t.receiveShadow=o.receiveShadow;t.customDepthMaterial=o.customDepthMaterial;t.customDistanceMaterial=o.customDistanceMaterial;t.renderOrder=o.renderOrder;
+      t.userData.near=small?r+NEAR:0;scene.add(t);tiles.push(t);if(small)hideInMirror.push(t);
+    });
+    moved.set(o,map);scene.remove(o);o.dispose();
+  });
+  /* the house and the deck hide what grows where they stand, by tile now */
+  underHouse.forEach(function(u){var m=moved.get(u.o);if(m){var to=m[u.i];u.o=to[0];u.i=to[1]}});
+})();
+/* clutter past NEAR metres is too small to see at night */
+function nearOnly(){var cx=camera.position.x,cz=camera.position.z;for(var i=0;i<tiles.length;i++){var t=tiles[i],lim=t.userData.near;if(!lim)continue;var c=t.geometry.boundingSphere.center,dx=c.x-cx,dz=c.z-cz;t.visible=dx*dx+dz*dz<lim*lim}}
 setHouse(opt.house); setShow(opt.show); setScreen(opt.screen); buildNotes(opt.noteCount);
 xmas=createChristmas({scene:scene,uT:uT,rng:rng,haloTex:haloTex});
 (function(){var u=START_U+8/LEN,p=at(u),s=5.4,x=p.x+p.nx*s,z=p.z+p.nz*s;xmas.tree(x,height(x,z)-.05,z,0)})();
